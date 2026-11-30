@@ -482,7 +482,7 @@
         "type": "string",
         "node": "38",
         "input": "sampler_name",
-        "default": "euler",
+        "default": "lcm",
         "advanced": true
       },
       {
@@ -675,7 +675,7 @@
         "type": "string",
         "node": "38",
         "input": "sampler_name",
-        "default": "euler",
+        "default": "lcm",
         "advanced": true
       },
       {
@@ -725,5 +725,63 @@
         0
       ]
     }
+  },
+  "upscale_model": {
+    "name": "AI 模型放大（Real-ESRGAN / UltraSharp 等）",
+    "version": 1,
+    "template": "image_upscale_model.json",
+    "output": "5",
+    "fields": [
+      {
+        "key": "image",
+        "label": "要放大的圖片",
+        "type": "image",
+        "node": "1",
+        "input": "image"
+      },
+      {
+        "key": "model",
+        "label": "放大模型（可選清單或輸入其他檔名）",
+        "type": "string",
+        "node": "2",
+        "input": "model_name",
+        "default": "4x-UltraSharp.pth",
+        "suggestions": {
+          "4x-UltraSharp.pth": "4x-UltraSharp · 通用／人像（推薦）",
+          "4x_foolhardy_Remacri.pth": "4x Remacri · 照片／人像皮膚",
+          "RealESRGAN_x4plus.pth": "Real-ESRGAN x4plus · 照片",
+          "RealESRGAN_x4plus_anime_6B.pth": "Real-ESRGAN x4plus anime 6B · 動漫",
+          "4x-AnimeSharp.pth": "4x-AnimeSharp · 動漫線條",
+          "4x_NMKD-Siax_200k.pth": "4x NMKD Siax · 通用"
+        }
+      },
+      {
+        "key": "scale_by",
+        "label": "模型放大後再縮放（4 倍模型只要 2 倍就填 0.5）",
+        "type": "number",
+        "node": "4",
+        "input": "scale_by",
+        "min": 0.1,
+        "max": 1,
+        "step": 0.05,
+        "default": 1
+      },
+      {
+        "key": "resample",
+        "label": "最後縮放算法",
+        "type": "select",
+        "node": "4",
+        "input": "upscale_method",
+        "options": [
+          "lanczos",
+          "bicubic",
+          "area",
+          "bilinear",
+          "nearest-exact"
+        ],
+        "default": "lanczos",
+        "advanced": true
+      }
+    ]
   }
 }

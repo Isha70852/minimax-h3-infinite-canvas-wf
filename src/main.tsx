@@ -512,7 +512,7 @@ function App() {
   const [assistantNode,setAssistantNode]=useState<string|null>(null);
   const [trashProjects,setTrashProjects]=useState<{id:string;name:string}[]>([]);
   const [inspectorVisible, setInspectorVisible] = useState(false);
-  const [mediaTool,setMediaTool]=useState<{mode:'crop'|'stitch'|'extract';asset?:Asset}|null>(null);
+  const [mediaTool,setMediaTool]=useState<{mode:'crop'|'stitch'|'extract'|'mute'|'resize';asset?:Asset}|null>(null);
   const [libraryPanel, setLibraryPanel] = useState<{scope:string;target?:string;role?:string}|null>(null);
   const [volume,setVolume]=usePlaybackVolume(), globalMuted=useGlobalMuted();
   const [showEdges,setShowEdges]=useState(()=>localStorage.getItem('h3-show-edges')!=='false'),[historyLimit,setHistoryLimit]=useState(12),[assetLimit,setAssetLimit]=useState(48),[projectLimit,setProjectLimit]=useState(30);
@@ -815,12 +815,15 @@ function App() {
     setNodes(old=>[...old,{id,type:'card',position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:360,height:260},data:{kind:'imagegen',label:'圖片生成',image_spec:defaultTemplate(config,'image',imageDefaults(d,(config?.video_defaults?.provider==='runninghub'?'runninghub':'comfyui')))}}]);setSelected(id);
   }
   function resetImage(id:string,spec:any){dirty();setEdges(old=>old.filter(e=>e.target!==id));patch(id,{image_spec:spec});}
-  function addMotion(position?:{x:number;y:number},source?:any){
-    const d=config?.motion_workflows?.[0];if(!d){notify('目前沒有可用的動作遷移工作流');return;}const id=uid();dirty();
-    const spec=defaultTemplate(config,'motion',motionDefaults(d,(config?.video_defaults?.provider==='runninghub'?'runninghub':config?.video_defaults?.provider==='colab'?'colab':'comfyui')));
+  function addMotion(position?:{x:number;y:number},source?:any,group='motion'){
+    const d=config?.motion_workflows?.find((w:any)=>(w.group||'motion')===group);if(!d){notify('目前沒有可用的工作流');return;}const id=uid();dirty();
+    const base=motionDefaults(d,(config?.video_defaults?.provider==='runninghub'?'runninghub':config?.video_defaults?.provider==='colab'?'colab':'comfyui'));
+    // A default motion template only applies to nodes of the same group (motion transfer vs video upscale).
+    const preset=config?.node_templates?.find((t:any)=>t.category==='motion'&&t.is_default);
+    const spec=preset&&(config?.motion_workflows?.find((w:any)=>w.id===preset.spec.workflow)?.group||'motion')===group?defaultTemplate(config,'motion',base):{...base,_template_id:'__default__',_template_name:'系統預設'};
     const asset=source&&assets.find(a=>a.id===(source.data.asset_id||source.data.output_id));
     const field=asset&&d.fields.find((f:any)=>f.type===asset.kind);
-    setNodes(old=>[...old.map(n=>n.selected?{...n,selected:false}:n),{id,type:'card',selected:true,position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:380,height:280},data:{kind:'motiongen',label:'動作遷移',motion_spec:field?{...spec,media_assets:{[field.key]:asset!.id}}:spec}}]);
+    setNodes(old=>[...old.map(n=>n.selected?{...n,selected:false}:n),{id,type:'card',selected:true,position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:380,height:280},data:{kind:'motiongen',label:d.node_label||'動作遷移',motion_spec:field?{...spec,media_assets:{[field.key]:asset!.id}}:spec}}]);
     if(field)setEdges(old=>[...old,{...makeEdge(source.id,id,asset!.id),targetHandle:field.key}]);
     setSelected(id);
   }
@@ -1265,6 +1268,7 @@ function App() {
               <button role="menuitem" onClick={()=>createFromMenu("video")}>影片生成</button>
               <button role="menuitem" onClick={()=>createFromMenu("image")}>圖片生成 / 編輯</button>
               <button role="menuitem" onClick={()=>{if(!createMenu)return;const source=nodes.find(n=>n.id===createMenu.sourceId);addMotion(createMenu.position,source);setCreateMenu(null);}}>動作遷移 / 人物替換</button>
+              <button role="menuitem" onClick={()=>{if(!createMenu)return;const source=nodes.find(n=>n.id===createMenu.sourceId);addMotion(createMenu.position,source,'upscale');setCreateMenu(null);}}>影片放大</button>
               <button role="menuitem" onClick={()=>createFromMenu("music")}>音樂生成</button>
               <button role="menuitem" onClick={()=>createFromMenu("tts")}>TTS 語音生成</button><button role="menuitem" onClick={addComparison}>圖片／影片比較</button><button role="menuitem" onClick={()=>{setCustomOpen(true);setCreateMenu(null);}}>自訂工作流…</button>
             </div>}
@@ -1477,7 +1481,7 @@ function App() {
               onClick={(e) => e.stopPropagation()}
             >
               <header>
-                <span>{modal.name}</span>{modal.kind==='video'&&<button onClick={()=>{setMediaTool({mode:'extract',asset:modal});setModal(null);}}>抽出聲音</button>}<button title="裁切並另存" onClick={()=>{setMediaTool({mode:'crop',asset:modal});setModal(null);}}><Scissors size={18}/></button>
+                <span>{modal.name}</span>{modal.kind==='video'&&<button onClick={()=>{setMediaTool({mode:'extract',asset:modal});setModal(null);}}>抽出聲音</button>}{modal.kind==='video'&&<button title="去掉音軌另存為新影片" onClick={()=>{setMediaTool({mode:'mute',asset:modal});setModal(null);}}>無聲影片</button>}<button title="裁切並另存" onClick={()=>{setMediaTool({mode:'crop',asset:modal});setModal(null);}}><Scissors size={18}/></button>{modal.kind==='image'&&<button title="以數學運算放大或縮小並另存" onClick={()=>{setMediaTool({mode:'resize',asset:modal});setModal(null);}}>縮放</button>}
                 <a href={modal.url} download={modal.name}>
                   <Download size={18} />
                 </a>

@@ -25,6 +25,8 @@ Read `GET /catalog` first for current capabilities, workflow IDs (catalog keys, 
 | H3 Image edit (1–6 refs) | `imagegen` | `image_spec` | `image` / `h3_edit` |
 | Motion transfer | `motiongen` | `motion_spec` | `motion` / `scail2`, `values.mode:"animate"` |
 | Character replacement | `motiongen` | `motion_spec` | `motion` / `scail2`, `values.mode:"replace"` |
+| Video upscale (RelayVSR ×2/×4) | `motiongen` | `motion_spec` | `motion` / `relayvsr` |
+| Image upscale with a model | `imagegen` | `image_spec` | `image` / `upscale_model` |
 | Music / TTS | `music` / `tts` | `audio_spec` | `audio` / catalog key |
 | Imported package | `custom` | `custom_spec` | `custom` / `package_id`+`version` |
 
@@ -72,7 +74,7 @@ Merge the user's desired values with `/catalog.config.video_defaults` when appro
 
 Image spec uses `kind:"image"`, `provider`, `workflow`, `values`, `image_assets`, `text_sources`, plus schema-defined advanced fields. Audio spec uses `kind:"audio"`, `provider`, `workflow`, `values`, `audio_asset_id`, `text_sources`. Discover exact workflow keys and fields from the catalog; never use the private RunningHub workflow number as `workflow`.
 
-MiniMax H3 Image workflows: `h3_t2i` (text-to-image) and `h3_edit` (multi-image editing). `h3_edit` takes `image_assets` keys `image`, `image2` … `image6`, filled in order without gaps; the prompt refers to them as `<Picture 1>`, `<Picture 2>`, … `values.aspect_ratio` is `match_input` (follow reference 1, size = `ref_megapixels`) or a ResolutionSelector ratio such as `"16:9 (Widescreen)"`; `megapixels` 0.5–16 (default 4). Both accept `loras:[{name,strength,enabled}]`; the text encoder file is shared with H3 video. Advanced values: `steps` (6), `cfg` (1), `sampler`, `scheduler`, `model`, `text_encoder`; read defaults from the catalog.
+MiniMax H3 Image workflows: `h3_t2i` (text-to-image) and `h3_edit` (multi-image editing). `h3_edit` takes `image_assets` keys `image`, `image2` … `image6`, filled in order without gaps; the prompt refers to them as `<Picture 1>`, `<Picture 2>`, … `values.aspect_ratio` is `match_input` (follow reference 1, size = `ref_megapixels`) or a ResolutionSelector ratio such as `"16:9 (Widescreen)"`; `megapixels` 0.5–16 (default 4). Both accept `loras:[{name,strength,enabled}]`; the text encoder file is shared with H3 video. Advanced values: `steps` (6), `cfg` (1), `sampler` (default `lcm`), `scheduler`, `model`, `text_encoder`; read defaults from the catalog.
 
 ```json
 {"kind":"image","provider":"comfyui","workflow":"h3_t2i","values":{"prompt":"Portrait of a knight, soft window light","aspect_ratio":"2:3 (Portrait Photo)","megapixels":4},"loras":[]}
@@ -180,3 +182,19 @@ Catalog key: `config.motion_workflows` (currently `scail2`). MOTION_SPEC is `{"k
 ## Colab notebook (`colab/Yukine_Palette_Colab.ipynb`)
 
 No workflow JSON is uploaded to Colab. The notebook installs only the ticked feature packs/models (official Comfy-Org Hugging Face sources first), starts ComfyUI on localhost and exposes an authenticated native bridge: `/object_info`, `/prompt`, `/history/{id}`, `/queue`, `/interrupt`, `/upload/image` (also `type=output` latents), `/canvas/upload/video`, `/upload/audio`, `/view`, `/canvas/cancel/{id}`, `/health`, `/heartbeat`, `/models`. The canvas `Colab` provider compiles the same graphs as ComfyUI and posts them there, so every node kind works when its nodes/models are installed. Preflight uses `/object_info`, so missing model files are reported before submission. The user configures `H3_API_URL` and token locally; never request or log them. The HyperFlow feature installs ComfyUI-HyperFlow-Flash and the default ref2va checkpoint; Cell 3-b adds user LoRAs from links, Drive or uploads, so reference only file names the user reports as present.
+
+## Video upscale (RelayVSR) and image upscale
+
+**Video upscale.** `GET /workflows` lists it under `video_upscale`. It is a `motiongen` node with `motion_spec`:
+`{"kind":"motion","provider":"comfyui","workflow":"relayvsr","values":{"scale":"x2","keep_audio":true},"media_assets":{"video":VIDEO_ASSET_ID}}`.
+- `scale` is `x2` or `x4`. The factor comes from the model pair, so the backend selects matching files from Comfy-Org/RelayVSR: x2 uses `relayvsr_x2_lightx2v_int8_convrot` with `relayvsr_flash_vae_x2_fp32`, and x4 uses `relayvsr_x4_int8_convrot` with `relayvsr_flash_vae_x4_fp32`. `unet_name` and `vae_name` override them; leave them blank otherwise.
+- `detail` ranges from 0 to 1 (1 = full model detail). `keep_audio:false` drops the soundtrack.
+- One step, CFG 1, official ComfyUI nodes only (`RelayVSRConditioning`, `VSRDecode`, `CreateVideo`, `SaveVideo`). Frame rate is preserved.
+- The visible edge uses `targetHandle:"video"`; also submit the binding in `media_assets`. Output is one video asset.
+
+**Image upscale with a model.** Use image workflow `upscale_model` with `image_assets:{"image":ID}`.
+- `values.model` is an upscale model file name. The catalog field's `suggestions` lists common ones: 4x-UltraSharp (general/portrait), Remacri (photo/skin), Real-ESRGAN x4plus (photo), x4plus anime 6B and 4x-AnimeSharp (anime), and NMKD Siax.
+- `scale_by` (0.1–1) shrinks after the model's native factor; for example, use 0.5 for ×2 from a ×4 model. `resample` selects that final scaling method.
+
+Math resizing (shrink/enlarge without a model), silent-video export, cropping and audio extraction are browser tools in the media viewer. They have no API; ask the user to run them.
+

@@ -134,8 +134,8 @@ def compile_image(spec, assets, filenames=None, seed=0):
         rewire(graph,{chain['placeholder']:previous})
         graph.pop(chain['placeholder'],None)
     # Fresh task seed; all other non-exposed inputs keep their template values.
-    graph[entry['sampler']]['inputs']['seed']=seed
+    if entry.get('sampler'): graph[entry['sampler']]['inputs']['seed']=seed
     for node in graph.values():
         for value in node['inputs'].values():
             if isinstance(value,list) and len(value)==2 and str(value[0]) not in graph: raise ValueError('工作流有遺失的節點連線。')
-    return {'workflow':graph,'prompt':values['prompt'],'mapping':mapping,'seed':str(seed),'output_nodes':[entry['output']],'workflow_version':entry['version']}
+    return {'workflow':graph,'prompt':values.get('prompt',''),'mapping':mapping,'seed':str(seed),'output_nodes':[entry['output']],'workflow_version':entry['version']}

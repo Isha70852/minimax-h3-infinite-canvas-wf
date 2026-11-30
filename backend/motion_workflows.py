@@ -36,7 +36,7 @@ class MotionGeneration(BaseModel):
 
 
 def catalog():
-    return [{'id': key, 'name': d['name'], 'version': d['version'],
+    return [{'id': key, 'name': d['name'], 'version': d['version'], 'group': d.get('group', 'motion'), 'node_label': d.get('node_label', '動作遷移'),
              'fields': [{k: v for k, v in f.items() if k not in ('node', 'input')} for f in d['fields']]}
             for key, d in REGISTRY.items()]
 
@@ -122,8 +122,47 @@ def _validate(f, value):
     return value
 
 
+def compile_simple(entry, spec, assets, filenames, seed):
+    """Single-pass utility graphs (RelayVSR video upscale): map fields, pick the model pair, keep or drop audio."""
+    fields = {f['key']: f for f in entry['fields']}
+    graph = json.loads((ROOT / 'workflows' / entry['template']).read_text(encoding='utf-8-sig'))
+    values, mapping = {}, []
+    for key, f in fields.items():
+        if f['type'] in MEDIA_KINDS:
+            id = spec.media_assets.get(key)
+            asset = assets.get(id)
+            if not asset or asset.get('kind') != f['type']: raise ValueError(f"請選擇或連接 {f['label']}。")
+            values[key] = (filenames or {}).get(id, asset['filename'])
+            mapping.append({'id': id, 'name': asset['name'], 'field': key})
+        else:
+            values[key] = _validate(f, spec.values.get(key, f['default']))
+        if f.get('node'):
+            node = graph.get(f['node'])
+            if not node or f['input'] not in node['inputs']: raise ValueError(f'工作流映射已失效：{key}')
+            node['inputs'][f['input']] = values[key]
+    N = entry['nodes']
+    pair = entry['scales'][values['scale']]
+    graph[N['unet']]['inputs']['unet_name'] = values['unet_name'].strip() or pair['unet']
+    graph[N['vae']]['inputs']['vae_name'] = values['vae_name'].strip() or pair['vae']
+    if not values['keep_audio']:
+        graph[N['create']]['inputs'].pop('audio', None)
+    graph[entry['seed_node']]['inputs']['seed'] = seed
+    graph[N['save']]['inputs']['filename_prefix'] = f'H3Canvas/upscale_{values["scale"]}_{seed}'
+    for node in graph.values():
+        for value in node['inputs'].values():
+            if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and value[0] not in graph:
+                raise ValueError('工作流有遺失的節點連線。')
+    return {'workflow': graph, 'prompt': '', 'mapping': mapping, 'seed': str(seed),
+            'output_nodes': [entry['output']], 'workflow_version': entry['version']}
+
+
 def compile_motion(spec, assets, filenames=None, seed=0):
     entry = definition(spec)
+    if entry.get('compiler') == 'simple':
+        if spec.text_sources: raise ValueError('請先解析文字連線。')
+        if set(spec.values) - {f['key'] for f in entry['fields']}: raise ValueError('此功能包含不支援的參數。')
+        if set(spec.media_assets) - {f['key'] for f in entry['fields'] if f['type'] in MEDIA_KINDS}: raise ValueError('此功能不接受指定的素材輸入。')
+        return compile_simple(entry, spec, assets, filenames, seed)
     if spec.text_sources: raise ValueError('請先解析文字連線。')
     fields = {f['key']: f for f in entry['fields']}
     if set(spec.values) - fields.keys(): raise ValueError('動作遷移包含不支援的參數。')

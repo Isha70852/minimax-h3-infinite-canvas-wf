@@ -12,10 +12,11 @@ The canvas contains no AI models itself. Generation runs on the service you choo
 |---|---|
 | Video | MiniMax H3: text-to-video, reference-to-video, first/last frame, second-pass upscaling, and a "director" that continues from the previous clip; optionally the smaller, pre-accelerated HyperFlow H3 Flash model |
 | Motion transfer | SCAIL-2: animate a reference character with a video's motion, or replace the people in a video with your character |
-| Images | MiniMax H3 Image text-to-image / multi-image editing, Z-Image Turbo, FLUX.2 klein image editing, MOSS Image, Anima |
+| Images | MiniMax H3 Image text-to-image / multi-image editing, Z-Image Turbo, FLUX.2 klein image editing, MOSS Image, Anima; AI model upscaling (Real-ESRGAN, UltraSharp, anime models and more) |
+| Video upscaling | RelayVSR: enlarge a video 2x or 4x, keeping its frame rate and sound |
 | Music & speech | YuE2 music, Qwen3 TTS, IndexTTS 2.5, Breeze TTS 2 |
 | Custom workflows | Import your own ComfyUI API workflows and choose which fields to edit on the canvas |
-| Helpers | AI prompt assistant, media library, media viewer with A/B compare, trimming, audio extraction, storyboard stitching, groups |
+| Helpers | AI prompt assistant, media library, media viewer with A/B compare, trimming, audio extraction, silent-video export, image resizing, storyboard stitching, groups |
 
 The default look is kraft paper. The moon/sun button at the top left switches to the original dark colours (colours only; nothing else changes).
 
@@ -103,7 +104,20 @@ Tips:
 - In an image generation node, set "Feature" to **MiniMax H3 Image text-to-image** or **image editing (multiple references)**.
 - Editing takes up to 6 reference images: the next slot appears once the previous one is filled. Refer to them in the prompt as `<Picture 1>`, `<Picture 2>`, …
 - Output aspect can follow reference 1 or use a fixed ratio. 4–16 MP is recommended; larger is slower and needs more VRAM.
-- "Advanced" adds LoRAs and Steps/CFG. The text encoder is the same file the H3 video workflows use.
+- "Advanced" adds LoRAs and Steps/CFG; the sampler defaults to `lcm`. The text encoder is the same file the H3 video workflows use.
+
+### Video upscaling (RelayVSR)
+- From the right-click menu, or by dragging a connection out of a video node, choose "Video upscale". Connect a video and press "Upscale video".
+- Choose 2x or 4x. The factor comes from the model, so the canvas picks the matching model and VAE pair (Comfy-Org/RelayVSR). The 2x pair was retrained by LightX2V for use after H3 generation.
+- It runs in one step and keeps the original frame rate; sound is optional. "Advanced" exposes how much model detail to keep.
+- It uses only official ComfyUI nodes. In Colab, tick "Video upscale". For RunningHub, see `example_workflows/video_upscale_relayvsr_x2_無限畫布.json`.
+
+### Image upscaling and downscaling
+- **Math resize (no workflow)**: open an image in the media viewer, press "Resize", pick a factor (5%–400%) and a method, and save a new image. Shrinking averages in steps, so there is no aliasing; enlarging uses high-quality interpolation. Choose "nearest neighbour" for pixel art.
+- **AI model upscaling**: in an image generation node, set "Feature" to "AI model upscale". Pick 4x-UltraSharp (general/portrait), Remacri (photo skin), Real-ESRGAN (photo), Real-ESRGAN anime 6B or AnimeSharp (anime), NMKD Siax, or type any other upscale model file name. For 2x from a 4x model, set "scale after the model" to 0.5. This follows the [official ComfyUI upscale tutorial](https://docs.comfy.org/tutorials/basic/upscale). Ticking "Image upscale" in Colab downloads these models.
+
+### Silent video export
+Open a video in the media viewer and press "Silent video" to save a copy without its audio track. A full-length export copies the picture without re-encoding; you can also export just a range.
 
 ### Motion transfer / character replacement (SCAIL-2)
 Right-click → "Motion transfer / character replacement", then connect one **reference character image** and one **motion video**.
@@ -169,7 +183,8 @@ The code in this project is under the [MIT License](LICENSE). MIT covers this pr
 | Model | License in short |
 |---|---|
 | [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE), [MiniMax H3 Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) | Community license with territory, commercial-use, attribution and use restrictions (check the H3 Image model card) |
-| [SCAIL-2](https://huggingface.co/Comfy-Org/SCAIL-2) (built on Wan 2.1), [SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1) | See each model card |
+| [SCAIL-2](https://huggingface.co/Comfy-Org/SCAIL-2) (built on Wan 2.1), [SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1), [RelayVSR](https://huggingface.co/Comfy-Org/RelayVSR) | See each model card |
+| Image upscale models ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), [UltraSharp](https://huggingface.co/Kim2091/UltraSharp), [AnimeSharp](https://huggingface.co/Kim2091/AnimeSharp) and others) | Each author's license (Real-ESRGAN is BSD-3-Clause; some community models are non-commercial) |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo), [MOSS Image](https://openmoss.ai/MOSS-Image/), [Qwen3-TTS](https://arxiv.org/abs/2601.15621) | Apache-2.0 |
 | [FLUX.2 klein](https://help.bfl.ai/articles/7108141705-can-i-run-or-fine-tune-flux-2-klein-locally) | 4B Apache-2.0; 9B non-commercial |
 | [Anima](https://huggingface.co/circlestone-labs/Anima) | Non-commercial license |
@@ -194,9 +209,10 @@ The code in this project is under the [MIT License](LICENSE). MIT covers this pr
   [Breeze TTS 2 nodes](https://github.com/Saganaki22/ComfyUI-Breeze-TTS-2),
   [ListHelper](https://github.com/dseditor/ComfyUI-ListHelper),
   [Goohai Tools](https://github.com/goohai/Goohaitools-comfyui),
-  [MieNodes](https://github.com/MieMieeeee/ComfyUI-MieNodes),
+  [MieNodes](https://github.com/MieMieeeee/ComfyUI-MieNodes) ([黎黎原上咩](https://github.com/MieMieeeee)),
   [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex),
   [HyperFlow H3 Flash](https://github.com/Video-Rebirth/ComfyUI-HyperFlow-Flash) (Video Rebirth),
   [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF).
+- **Special thanks**: [黎黎原上咩 (MieMieeeee)](https://github.com/MieMieeeee).
 - **Remote ComfyUI on Colab**: the way ComfyUI runs on Colab draws on the work of [松音 (dseditor)](https://www.facebook.com/dseditorlab/?locale=zh_TW).
 - **Services and open source**: [RunningHub](https://www.runninghub.ai/), React, Vite, XYFlow, FastAPI, Uvicorn, Lucide, Mediabunny.

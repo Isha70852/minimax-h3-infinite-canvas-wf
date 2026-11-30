@@ -35,7 +35,7 @@ def clean(category, spec):
         v=values[f['key']]
         if f['type']=='select' and v not in f['options']: raise ValueError('模板選項不支援：'+f['key'])
         if f['type']=='boolean' and not isinstance(v,bool): raise ValueError('需要布林值：'+f['key'])
-        if f['type']=='string' and (not isinstance(v,str) or not v.strip()): raise ValueError('需要檔名或參數名稱：'+f['key'])
+        if f['type']=='string' and (not isinstance(v,str) or (not v.strip() and not f.get('optional'))): raise ValueError('需要檔名或參數名稱：'+f['key'])
         if f['type'] in ('integer','number'):
             if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or not f.get('min',-math.inf)<=v<=f.get('max',math.inf): raise ValueError('模板數值超出範圍：'+f['key'])
             if f['type']=='integer' and v!=int(v): raise ValueError('需要整數：'+f['key'])

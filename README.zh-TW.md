@@ -12,10 +12,11 @@
 |---|---|
 | 影片 | MiniMax H3：文字生影片、參考圖生影片、首尾幀、二採放大，以及接續上一段影片的「導演台」；可改用較小、內建加速的 HyperFlow H3 Flash 模型 |
 | 動作遷移 | SCAIL-2：讓參考角色照著影片的動作動起來，或把影片裡的人換成你的角色 |
-| 圖片 | MiniMax H3 Image 文生圖／多圖編輯、Z-Image Turbo、FLUX.2 klein 圖片編輯、MOSS Image、Anima |
+| 圖片 | MiniMax H3 Image 文生圖／多圖編輯、Z-Image Turbo、FLUX.2 klein 圖片編輯、MOSS Image、Anima；AI 模型放大（Real-ESRGAN、UltraSharp、動漫模型等） |
+| 影片放大 | RelayVSR：把影片放大 2 倍或 4 倍，保留幀率和聲音 |
 | 音樂／語音 | YuE2 音樂、Qwen3 TTS、IndexTTS 2.5、Breeze TTS 2 |
 | 自訂工作流 | 匯入自己的 ComfyUI API 工作流，選擇要在畫布上調整的欄位 |
-| 輔助工具 | AI 提示詞助手、素材庫、素材檢視與 A/B 比較、裁切、抽取聲音、分鏡拼圖、群組 |
+| 輔助工具 | AI 提示詞助手、素材庫、素材檢視與 A/B 比較、裁切、抽取聲音、輸出無聲影片、圖片縮放、分鏡拼圖、群組 |
 
 介面預設為牛皮紙配色，左上角的月亮／太陽按鈕可切換成原本的暗色配色（只改顏色，功能不變）。
 
@@ -103,7 +104,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 - 在圖片生成節點的「功能」選 **MiniMax H3 Image 文生圖** 或 **圖片編輯（多參考圖）**。
 - 圖片編輯最多可放 6 張參考圖：填好一張才會出現下一格；提示詞用 `<Picture 1>`、`<Picture 2>`… 指定是哪一張。
 - 輸出比例可選「跟隨參考圖 1」或固定比例；畫素建議 4–16 MP，越大越慢、越吃顯存。
-- 「高級功能」可加 LoRA、調 Steps／CFG 等。Text Encoder 與 H3 影片共用同一個檔案。
+- 「高級功能」可加 LoRA、調 Steps／CFG 等，Sampler 預設為 `lcm`。Text Encoder 與 H3 影片共用同一個檔案。
+
+### 影片放大（RelayVSR）
+- 右鍵選單或從影片節點拉出連線，選「影片放大」，接上影片後按「放大影片」。
+- 倍率選 2 倍或 4 倍，倍率由模型決定，畫布會自動配好成對的模型和 VAE（Comfy-Org/RelayVSR）。2 倍版本是 LightX2V 重新訓練、適合 H3 生成後使用。
+- 一步完成，保留原影片的幀率，可選擇是否保留聲音；高級功能可調「細節保留」。
+- 全部是 ComfyUI 官方節點；Colab 勾選「影片放大」即可。RunningHub 範例為 `example_workflows/video_upscale_relayvsr_x2_無限畫布.json`。
+
+### 圖片放大與縮小
+- **數學縮放（不用工作流）**：在素材檢視打開圖片，按「縮放」，選倍率（5%–400%）和算法後另存新圖。縮小用多步平均不會有鋸齒，放大用高品質插值；像素風可選「最近鄰」。
+- **AI 模型放大**：圖片生成節點的「功能」選「AI 模型放大」，可選 4x-UltraSharp（通用／人像）、Remacri（照片皮膚）、Real-ESRGAN（照片）、Real-ESRGAN anime 6B 與 AnimeSharp（動漫）、NMKD Siax 等，也可以輸入其他放大模型檔名。4 倍模型只要 2 倍時，把「模型放大後再縮放」設為 0.5。作法參照 [ComfyUI 官方放大教學](https://docs.comfy.org/zh/tutorials/basic/upscale)；Colab 勾選「圖片放大」會下載這些模型。
+
+### 輸出無聲影片
+在素材檢視打開影片，按「無聲影片」即可另存一份沒有音軌的影片。整段輸出時直接複製畫面，不重新編碼；也可以只取一段。
 
 ### 動作遷移／人物替換（SCAIL-2）
 右鍵新增「動作遷移 / 人物替換」，連接一張**參考角色圖**和一段**動作影片**。
@@ -169,7 +183,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 | 模型 | 授權重點 |
 |---|---|
 | [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)、[MiniMax H3 Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) | 社群授權，有地區、商用、標示與使用限制（H3 Image 請以其模型卡為準） |
-| [SCAIL-2](https://huggingface.co/Comfy-Org/SCAIL-2)（Wan 2.1 為基底）、[SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1) | 依各模型卡授權 |
+| [SCAIL-2](https://huggingface.co/Comfy-Org/SCAIL-2)（Wan 2.1 為基底）、[SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1)、[RelayVSR](https://huggingface.co/Comfy-Org/RelayVSR) | 依各模型卡授權 |
+| 圖片放大模型（[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)、[UltraSharp](https://huggingface.co/Kim2091/UltraSharp)、[AnimeSharp](https://huggingface.co/Kim2091/AnimeSharp) 等） | 依各作者授權（Real-ESRGAN 為 BSD-3-Clause；部分社群模型為非商用） |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo)、[MOSS Image](https://openmoss.ai/MOSS-Image/)、[Qwen3-TTS](https://arxiv.org/abs/2601.15621) | Apache-2.0 |
 | [FLUX.2 klein](https://help.bfl.ai/articles/7108141705-can-i-run-or-fine-tune-flux-2-klein-locally) | 4B 為 Apache-2.0；9B 為非商用 |
 | [Anima](https://huggingface.co/circlestone-labs/Anima) | 非商用授權 |
@@ -194,9 +209,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
   [Breeze TTS 2 節點](https://github.com/Saganaki22/ComfyUI-Breeze-TTS-2)、
   [ListHelper](https://github.com/dseditor/ComfyUI-ListHelper)、
   [Goohai Tools](https://github.com/goohai/Goohaitools-comfyui)、
-  [MieNodes](https://github.com/MieMieeeee/ComfyUI-MieNodes)、
+  [MieNodes](https://github.com/MieMieeeee/ComfyUI-MieNodes)（[黎黎原上咩](https://github.com/MieMieeeee)）、
   [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex)、
   [HyperFlow H3 Flash](https://github.com/Video-Rebirth/ComfyUI-HyperFlow-Flash)（Video Rebirth）、
   [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)。
+- **特別感謝**：[黎黎原上咩](https://github.com/MieMieeeee)。
 - **Colab 遠端 ComfyUI**：Colab 上執行 ComfyUI 的作法參考了[松音](https://www.facebook.com/dseditorlab/?locale=zh_TW)。
 - **服務與開源專案**：[RunningHub](https://www.runninghub.ai/)、React、Vite、XYFlow、FastAPI、Uvicorn、Lucide、Mediabunny。

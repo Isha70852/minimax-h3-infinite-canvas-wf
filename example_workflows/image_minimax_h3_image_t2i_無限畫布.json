@@ -655,7 +655,7 @@
         "randomize",
         6,
         1,
-        "euler",
+        "lcm",
         "simple",
         1
       ],

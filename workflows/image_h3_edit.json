@@ -91,7 +91,7 @@
       "seed": 0,
       "steps": 6,
       "cfg": 1,
-      "sampler_name": "euler",
+      "sampler_name": "lcm",
       "scheduler": "simple",
       "denoise": 1,
       "model": [
