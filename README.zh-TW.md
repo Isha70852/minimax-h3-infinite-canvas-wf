@@ -4,7 +4,7 @@
 
 雪音畫布是一個在自己電腦上執行的「無限畫布」。把圖片、影片、聲音和文字放到畫布上，用線連起來，就能生成影片、圖片、音樂、語音，或讓參考角色照著影片動起來。
 
-畫布本身不含 AI 模型，實際生成交給你選擇的服務：**RunningHub**（雲端）、**本機 ComfyUI**，或 **Google Colab**（免費／付費 GPU）。
+畫布本身不含 AI 模型，實際生成交給你選擇的服務：**RunningHub**（雲端）、**本機 ComfyUI**、**Google Colab**（免費／付費 GPU），或 **tela**（MiniMax H3 專用引擎）。
 
 ## 可以做什麼
 
@@ -44,7 +44,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 
 ## 連接生成服務
 
-左側齒輪「連線設定 → 生成服務來源」可以新增多組來源並各自命名；每個節點都能選要用哪一組。
+左側齒輪「連線設定 → 生成來源」可以新增多組來源並各自命名；每個節點只會列出能執行該功能的來源。
 
 ### RunningHub（雲端）
 1. 把 `example_workflows/` 裡的工作流匯入你自己的 RunningHub 帳號。
@@ -66,9 +66,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 3. **Cell 3**：下載模型（可重跑、可之後追加）。
    - **Cell 3-b（選用）**：加入自己的 LoRA，不用改程式。可貼 Hugging Face 或 Civitai 網址、任何下載連結、Google Drive 路徑，或直接從電腦上傳。
 4. **Cell 4**：啟動 ComfyUI。
+   - **Cell 4-b（選用）**：Cell 1 勾選 tela 時啟動 tela（僅支援 L4 或 RTX PRO 6000）。
 5. **Cell 5**：建立安全連線，畫面會顯示 `H3_API_URL` 和 token，填進畫布的 Colab 來源即可。
 
 所有節點（影片、圖片、音樂、TTS、動作遷移、自訂工作流）都能選 Colab。送出前畫布會先檢查 Colab 上有沒有需要的節點和模型。最後一格可以打開 ComfyUI 網頁介面，自己檢查範例或安裝套件。
+
+### tela（MiniMax H3 引擎）
+[tela](https://github.com/sfumato-ai/tela) 是 MiniMax H3 的獨立推理引擎，用 INT4 模型執行 H3 影片（文生、首尾幀、參考生）與 H3 Image，不經 ComfyUI，也沒有二採。
+- **本機**：安裝 tela 後執行 `tela serve --listen 127.0.0.1:8765`，在畫布新增 **tela** 來源並填入此網址。tela 也會讀取 ComfyUI 的 `models` 資料夾。
+- **Colab**：Cell 1 勾選 tela、執行 Cell 4-b，再新增 **tela** 來源，網址與 token 和 Colab 來源相同。
+- 影片節點選擇 tela 來源後，參數面板會改成 tela 選項：模型（預設 INT4，也可用 INT8）、加速（參考生影片用 Pika 6 步，其餘用官方 8 步 LoRA）、Steps、CFG、Sampler、Shift 與 Spark。
+- tela 採 Business Source License 1.1（個人與年營收未達 100 萬美元免費），商用前請確認授權。
 
 > 舊版 `MiniMax_H3_MotionContext_Remote_20261102.ipynb` 仍保留手動生成介面；它的「匯入雙 JSON」已改成選用，不上傳也能讓畫布使用。
 
@@ -79,7 +87,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 3. 結果會出現在節點上，也會記在右側「專案生成內容」。執行中可以按「停止／取消」。
 
 小技巧：
-- **節點模板**：調好參數後可存成模板，之後新節點自動套用（只存參數，不存素材和文字）。
+- **參數面板**：主要輸入留在節點上；按「參數」開啟右側面板調整進階設定，圖片、音樂與語音節點另有「全部參數」可調整工作流的其他所有設定。
+- **節點模板**：調好參數後可存成模板（只存參數，不存素材和文字）。模板選單一定有「出廠預設」；旁邊的箭頭可重新套用，參數與模板不同時會顯示「已修改」。
 - **導演台**：要讓影片一段接一段，請在導演台按「生成此段」，它會把上一段影片當作畫面和聲音的延續。直接按影片節點的「生成影片」不會接續。
 - **群組**：按住 Shift 多選節點，再按左側「群組」；可整組移動、排列、收合。
 - **提示詞 `@`**：輸入 `@` 可插入已連接的素材標記。

@@ -44,7 +44,7 @@ Before updating, stop the server (Ctrl+C) and back up the `data/` folder — you
 
 ## Connect a generation service
 
-Open the gear icon → **Generation sources**. You can add and name several sources; every node can pick which one to use.
+Open the gear icon → **Generation sources**. You can add and name several sources; each node lists only the sources that can run it.
 
 ### RunningHub (cloud)
 1. Import the workflows from `example_workflows/` into your own RunningHub account.
@@ -66,9 +66,17 @@ Use `colab/Yukine_Palette_Colab.ipynb`. It works like RunningHub, but **you neve
 3. **Cell 3** – downloads the models (safe to re-run or extend later).
    - **Cell 3-b (optional)** – add your own LoRAs without editing code: paste a Hugging Face or Civitai link, any download URL or a Google Drive path, or upload from your computer.
 4. **Cell 4** – starts ComfyUI.
-5. **Cell 5** – opens a secure link and shows `H3_API_URL` and a token. Paste both into a Colab source on the canvas.
+   - **Cell 4-b (optional)** – starts tela when you ticked it in Cell 1 (L4 or RTX PRO 6000 only).
+5. **Cell 5** – opens a secure link and shows `H3_API_URL` and a token. Paste both into a Colab source on the canvas (and into a tela source if you started tela).
 
 Every node type (video, image, music, TTS, motion transfer, custom workflows) can use Colab. Before sending, the canvas checks that the required nodes and models exist there. The last cell opens the ComfyUI web page so you can inspect examples or install packages.
+
+### tela (MiniMax H3 engine)
+[tela](https://github.com/sfumato-ai/tela) is a standalone MiniMax H3 inference engine. It runs H3 video (text, first/last frame, reference) and H3 Image with 4-bit INT4 models, without ComfyUI and without the second pass.
+- **On your PC:** install tela, run `tela serve --listen 127.0.0.1:8765`, and add a **tela** source with that address. tela also reads models from your ComfyUI `models` folder.
+- **On Colab:** tick tela in Cell 1, run Cell 4-b, then add a **tela** source with the same `H3_API_URL` and token as the Colab source.
+- In a video node choose the tela source; the parameter panel then shows tela options: model (INT4 by default, INT8 also works), acceleration (Pika 6-step for reference video, the official 8-step LoRA otherwise), steps, CFG, sampler, shift and Spark.
+- tela is under the Business Source License 1.1 (free for individuals and organisations under USD 1M); check its license before commercial use.
 
 > The older `MiniMax_H3_MotionContext_Remote_20261102.ipynb` keeps its manual generation panel; its "import two JSON files" step is now optional.
 
@@ -79,7 +87,8 @@ Every node type (video, image, music, TTS, motion transfer, custom workflows) ca
 3. Results appear on the node and in "Project outputs" on the right. Running jobs can be stopped.
 
 Tips:
-- **Node templates** save a node's settings (not its media or text) and can be applied to new nodes automatically.
+- **Parameters**: each generation node keeps its main inputs on the node; the **Parameters** button opens a side panel with advanced settings and, for image/music/TTS nodes, every other workflow setting under **All parameters**.
+- **Node templates** save a node's settings (not its media or text). The template menu always offers **Factory default**; the arrow button re-applies the chosen template, and **Modified** shows when the node differs from it.
 - **Director**: to continue a video clip by clip, press "Generate this segment" in the director. It feeds the previous clip in as picture and sound context. The video node's own Generate button does not continue.
 - **Groups**: Shift-select nodes, then press Group on the left. Groups can be moved, arranged and collapsed.
 - **`@` in prompts** inserts a marker for a connected media item.
