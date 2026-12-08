@@ -330,7 +330,7 @@ async def check_connection(profile_id: str | None = None):
         features = [{'name': name, 'missing': sorted(needed - info.keys())} for name, needed in feature_nodes().items()]
         return {'ok': True, 'features': features, 'missing': sorted({m for f in features for m in f['missing']})}
     except (httpx.HTTPError, asyncio.TimeoutError, ValueError) as error:
-        return {'ok': False, 'error': redact(str(error))[:500]}
+        return {'ok': False, 'error': '無法連線：' + redact(str(error))[:500]}
     finally:
         await engine.close()
 

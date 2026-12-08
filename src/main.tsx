@@ -1,6 +1,7 @@
 import {CustomWorkflowManager,CustomNode,customDefaults} from './CustomWorkflows';
 import {CancelRun} from './CancelRun';
-import {ProviderSelect,ProviderSettings} from './ProviderSettings';
+import {ProviderSettings} from './ProviderSettings';
+import {SourceSelect,defaultSource,ParamDrawer,ParamsButton,TelaFields,nodeRuns as runsOfNode} from './NodeParts';
 import {groupNodes,ungroupNodes,arrangeGroup} from './groups.mjs';
 import {usePlaybackVolume} from './playback';
 import {useMediaMuted,setMuted,useGlobalMuted,setGlobalMuted} from './mute';
@@ -59,8 +60,6 @@ import {
   Trash2,
   Check,
   Link2,
-  ChevronUp,
-  ChevronDown,
   Clock3,
   Download,
   PanelLeftClose,
@@ -68,8 +67,6 @@ import {
   Save,
   LoaderCircle,
   MousePointer2,
-  Unplug,
-  RefreshCw,
   Type,
   Volume2,
   VolumeX,
@@ -92,16 +89,15 @@ import "@xyflow/react/dist/style.css";
 import "./theme.tokens.css";
 import "./style.css";
 import "./theme.css";
+import "./node-parts.css";
 import { LibraryPanel } from "./LibraryPanel";
 import { AutomationSettings, StudioInfo } from "./AutomationSettings";
 import { PromptPanel } from "./PromptPanel";
 import {MediaTools} from "./MediaTools";
 import {AudioPlayer} from "./AudioPlayer";
-import {ImageNode,imageDefaults} from "./ImageNode";
-import {MotionNode,motionDefaults} from "./MotionNode";
+import {ImageNode,AudioNode,MotionNode,specDefaults} from "./WorkflowNode";
 import {AssistantSettingsPanel} from "./AssistantSettingsPanel";
 import {DirectorNode} from './DirectorNode';
-import {AudioNode} from "./AudioNode";
 import {AdvancedSettings, NumberInput, PromptInput, ModelSettings, VideoDefaults, modelSelection, EngineSelect, VideoModelField} from "./GenerationControls";
 
 type Asset = {
@@ -115,7 +111,13 @@ type Asset = {
   use_count?: number;
 };
 type Config = { hyperflow_models?: string[]; custom_workflows?:any[];custom_categories?:any[];custom_models?:any;custom_presets?:any[]; provider_profiles?:any[]; node_templates?: any[]; models: string[]; loras: string[]; aspects: string[]; model_profiles?: any[]; audio_workflows?: any[]; image_workflows?: any[]; motion_workflows?: any[]; video_defaults?: Partial<Spec> };
+type TelaOptions = {model?:string;accel?:string;accel_strength?:number;steps?:number|null;cfg?:number|null;sampler?:string;shift?:string;spark?:boolean;audio?:string};
 type Spec = {
+  kind?: string;
+  tela?: TelaOptions | null;
+  clip_name?: string;
+  video_vae_name?: string;
+  audio_vae_name?: string;
   provider: string;
   provider_profile_id?: string | null;
   prompt: string;
@@ -309,8 +311,9 @@ function CompareNode({id,data,selected,ctx}:any){
 function Usage({run}: {run:Run}) {
   const remote=run.spec.provider==='runninghub';
   const seconds=remote?run.usage?.taskCostTime:run.finished_at!=null?Math.max(0,Math.round(run.finished_at-run.created_at)):null;
-  const video=!(run.spec as any).kind;
-  return <div className="usage-line">{remote&&<span>{run.usage?.consumeCoins != null ? `${run.usage.consumeCoins} RH 幣` : 'RH 幣：尚未回傳'} · </span>}{seconds!=null?`${seconds} 秒`:'耗時：尚未回傳'}{!remote&&seconds!=null&&'（本機任務總耗時）'}{video&&run.seed!=null&&<div className="seed-result">Noise seed：<code>{run.seed}</code></div>}</div>;
+  const source=({comfyui:'本機',colab:'Colab',tela:'tela'} as any)[run.spec.provider]||'';
+  const hasSeed=run.seed!=null&&(run.compiled as any)?.seed!=='template';
+  return <div className="usage-line">{remote&&<span>{run.usage?.consumeCoins != null ? `${run.usage.consumeCoins} RH 幣` : 'RH 幣未回傳'} · </span>}{seconds!=null?`${!remote?source+' ':''}${seconds} 秒`:'耗時未回傳'}{hasSeed&&<span className="seed-result">Seed <code>{(run.compiled as any)?.seed??run.seed}</code></span>}</div>;
 }
 function CanvasCard({ id, data, selected }: NodeProps<CardNode>) {
   const ctx = useContext(actions),
@@ -318,6 +321,7 @@ function CanvasCard({ id, data, selected }: NodeProps<CardNode>) {
     asset = ctx.assets.find((a) => a.id === (data.asset_id || data.output_id));
   const active = run && activeStatuses.includes(run.status);
   const mediaElement=useRef<HTMLDivElement>(null);
+  const [paramsOpen,setParamsOpen]=useState(false);
   const savedPreviewHeight=useRef<number|null>(null);
   const compactVisual=data.kind==='generation'||(data.kind==='asset'&&asset?.kind!=='audio');
   const owner=ctx.nodes.find(n=>n.id===id);
@@ -402,23 +406,25 @@ function CanvasCard({ id, data, selected }: NodeProps<CardNode>) {
         )}
       </div>
       {data.kind === "generation" && selected && data.spec && ctx.config && <div className="node-composer nodrag nowheel" onDoubleClick={e=>e.stopPropagation()}>
-        <TemplateBar category="video" spec={data.spec} onApply={(spec:any)=>ctx.editSpec(id,spec)}/><div className="composer-modes">{Object.entries(modeNames).map(([mode,label])=><button key={mode} className={data.spec!.mode===mode?'active':''} onClick={()=>ctx.editSpec(id,{mode:mode as Spec['mode']})}>{label}</button>)}</div>
+        <div className="composer-head video-head"><div className="composer-modes">{Object.entries(modeNames).map(([mode,label])=><button key={mode} className={data.spec!.mode===mode?'active':''} onClick={()=>ctx.editSpec(id,{mode:mode as Spec['mode']})}>{label}</button>)}</div><TemplateBar category="video" spec={data.spec} onApply={(spec:any)=>ctx.editSpec(id,spec)}/></div>
         <VideoReferenceSlots id={id} mode={data.spec.mode} ctx={ctx}/>
-        <label className="prompt-source-select">提示詞來源<select value={promptSource?.id||''} onChange={e=>ctx.bindAudio(id,'prompt',e.target.value)}><option value="">直接輸入</option>{ctx.nodes.filter(n=>n.data.kind==='text').map(n=><option key={n.id} value={n.id}>{n.data.label} · {(n.data.text||'').slice(0,32)}</option>)}</select></label>
+        <label className="prompt-source-select"><span>提示詞</span><select value={promptSource?.id||''} onChange={e=>ctx.bindAudio(id,'prompt',e.target.value)}><option value="">直接輸入</option>{ctx.nodes.filter(n=>n.data.kind==='text').map(n=><option key={n.id} value={n.id}>{n.data.label} · {(n.data.text||'').slice(0,32)}</option>)}</select></label>
         <PromptInput mentions={referenceRows(id,ctx.edges,ctx.assets)} disabled={!!promptSource} aria-label="節點提示詞" placeholder="描述想生成的內容，使用 @圖片1 引用素材…" value={promptSource?.data.text??data.spec.prompt} onValueChange={(value:string)=>ctx.editSpec(id,{prompt:value})}/>
         <div className="composer-fields">
-          <ProviderSelect config={ctx.config} spec={data.spec} video onChange={(change:any)=>ctx.editSpec(id,change)}/>
-          <EngineSelect spec={data.spec} onChange={(change:any)=>ctx.editSpec(id,change)}/>
-          <VideoModelField spec={data.spec} config={ctx.config} onChange={(change:any)=>ctx.editSpec(id,change)}/>
+          <SourceSelect config={ctx.config} spec={data.spec} family="video" onChange={(change:any)=>ctx.editSpec(id,change)}/>
+          {data.spec.provider!=='tela'&&<EngineSelect spec={data.spec} onChange={(change:any)=>ctx.editSpec(id,change)}/>}
+          {data.spec.provider!=='tela'?<VideoModelField spec={data.spec} config={ctx.config} onChange={(change:any)=>ctx.editSpec(id,change)}/>:<input aria-label="tela 模型" list="tela-models-video" value={data.spec.tela?.model||''} placeholder="tela INT4（依模式）" onChange={e=>ctx.editSpec(id,{tela:{...(data.spec!.tela||{}),model:e.target.value}})}/>}
 
           <select aria-label="節點畫面比例" value={data.spec.aspect_ratio} onChange={e=>ctx.editSpec(id,{aspect_ratio:e.target.value})}>{ctx.config.aspects.map(m=><option key={m} value={m}>{m}</option>)}</select>
           <select aria-label="節點大小" value={data.spec.megapixels} onChange={e=>ctx.editSpec(id,{megapixels:Number(e.target.value)})}>{megapixelOptions.map(m=><option key={m} value={m}>{resolutionLabel(m,data.spec!.aspect_ratio)}</option>)}</select>
           <label className="duration-field"><NumberInput aria-label="節點時長" min={1} max={15} value={data.spec.duration} onValueChange={(n:number)=>ctx.editSpec(id,{duration:n})}/><span>秒</span></label>
         </div>
-        <AdvancedSettings driveAudio={<>        <label>Drive audio（獨立於參考素材）<select value={ctx.edges.find(e=>e.target===id&&e.targetHandle==='drive_audio')?.source||''} onChange={e=>ctx.bindAudio(id,'drive_audio',e.target.value)}><option value="">未連接聲音節點</option>{ctx.nodes.filter(n=>ctx.assets.some(a=>a.id===(n.data.asset_id||n.data.output_id)&&a.kind==='audio')).map(n=><option key={n.id} value={n.id}>{n.data.label}</option>)}</select></label>
-        <label>或直接選擇專案聲音<select value={data.spec.drive_audio_asset_id||''} onChange={e=>{ctx.bindAudio(id,'drive_audio','');ctx.editSpec(id,{drive_audio_asset_id:e.target.value||null});}}><option value="">未指定</option>{ctx.assets.filter(a=>a.kind==='audio'&&!a.deleted).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <div className="composer-actions"><CancelRun id={id} ctx={ctx}/><button onClick={()=>ctx.openAssistant(id)}>AI 撰寫</button><span/><ParamsButton onClick={()=>setParamsOpen(!paramsOpen)}/><button className="primary" disabled={!!active} onClick={()=>ctx.generate(id)}><Play size={14}/>{active?'生成中…':asset?'重新生成':'生成影片'}</button></div>
+        <ParamDrawer open={paramsOpen} title={data.label} subtitle={(data.spec.provider==='tela'?'tela · ':'')+modeNames[data.spec.mode]} onClose={()=>setParamsOpen(false)}>
+        <AdvancedSettings inline driveAudio={<>        <label className="field"><span>Drive audio 節點</span><select value={ctx.edges.find(e=>e.target===id&&e.targetHandle==='drive_audio')?.source||''} onChange={e=>ctx.bindAudio(id,'drive_audio',e.target.value)}><option value="">未連接</option>{ctx.nodes.filter(n=>ctx.assets.some(a=>a.id===(n.data.asset_id||n.data.output_id)&&a.kind==='audio')).map(n=><option key={n.id} value={n.id}>{n.data.label}</option>)}</select></label>
+        <label className="field"><span>Drive audio 素材</span><select value={data.spec.drive_audio_asset_id||''} onChange={e=>{ctx.bindAudio(id,'drive_audio','');ctx.editSpec(id,{drive_audio_asset_id:e.target.value||null});}}><option value="">未指定</option>{ctx.assets.filter(a=>a.kind==='audio'&&!a.deleted).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
 </>} spec={data.spec} config={ctx.config} onChange={(value:Partial<Spec>)=>ctx.editSpec(id,value)}/>
-        <div className="composer-submit"><CancelRun id={id} ctx={ctx}/><button onClick={()=>ctx.openAssistant(id)}>✦ AI 撰寫提示詞</button><span>{data.spec.provider==='runninghub'?'依 RunningHub 實際用量計費':data.spec.provider==='colab'?'Colab 運算':'本機運算'}</span><button className="primary" disabled={!!active} onClick={()=>ctx.generate(id)}><Play size={14}/>{active?'生成中…':asset?'重新生成':'生成影片'}</button></div>
+        </ParamDrawer>
         <details className="video-node-history"><summary>生成歷史（{ctx.runs.filter(r=>r.node_id===id).length}）</summary>
           {ctx.runs.filter(r=>r.node_id===id).sort((a,b)=>b.created_at-a.created_at).map(r=><div className="audio-history" key={r.id}>
             <p>{new Date(r.created_at*1000).toLocaleString('zh-TW')} · {r.stage}</p>
@@ -499,15 +505,13 @@ function App() {
   const [selected, setSelected] = useState<string | null>(null),
     [sidebar, setSidebar] = useState(false),
     [theme, setTheme] = useState<string>(()=>document.documentElement.dataset.theme==='dark'?'dark':'light'),
-    [tabName, setTabName] = useState<"assets" | "projects">("assets"),
-    [inspectorTab, setInspectorTab] = useState<"edit" | "history">("edit");
+    [tabName, setTabName] = useState<"assets" | "projects">("assets");
   const [modal, setModal] = useState<Asset | null>(null),
     [settingsOpen, setSettingsOpen] = useState(false),
     [settings, setSettings] = useState<any>(null),
     [toast, setToast] = useState(""),
     [saving, setSaving] = useState("已儲存"),
     [uploading, setUploading] = useState(false),
-    [mention, setMention] = useState(false),
     [preview, setPreview] = useState<any>(null);
   const [assistantNode,setAssistantNode]=useState<string|null>(null);
   const [trashProjects,setTrashProjects]=useState<{id:string;name:string}[]>([]);
@@ -522,13 +526,13 @@ function App() {
   const [createMenu, setCreateMenu] = useState<{x:number;y:number;position:{x:number;y:number};sourceId?:string} | null>(null);
   const uploadOrigin = useRef<{x:number;y:number} | null>(null);
   const fileInput = useRef<HTMLInputElement>(null),
-    promptInput = useRef<HTMLTextAreaElement>(null),
     loaded = useRef(false),
     revision = useRef(0),
     saved = useRef(0),
     saveChain = useRef(Promise.resolve()),
     snapshot = useRef<any>(null),
-    pending = useRef(new Set<string>());
+    pending = useRef(new Set<string>()),
+    lastRuns = useRef("");
   const notify = (s: string) => setToast(s);
   useEffect(() => {
     if (!toast) return;
@@ -552,6 +556,7 @@ function App() {
     setNodes(p.nodes.map((n:CardNode)=>({...n,selected:false})));
     setEdges(p.edges);
     setSelected(null);
+    lastRuns.current = "";
     setRuns(await api("/runs?project_id=" + id));
     revision.current = 0;
     saved.current = 0;
@@ -664,6 +669,9 @@ function App() {
       try {
         const r: Run[] = await api("/runs?project_id=" + project!.id);
         if (canceled) return;
+        const text = JSON.stringify(r);
+        if (text === lastRuns.current) return;
+        lastRuns.current = text;
         setRuns(r.sort((a, b) => b.created_at - a.created_at));
         const outputs = r.flatMap((x) => x.outputs);
         if (outputs.length)
@@ -707,7 +715,6 @@ function App() {
   }, [project?.id]);
   const current = nodes.find((n) => n.id === selected),
     spec = current?.data.spec;
-  const rows = current ? referenceRows(current.id, edges, assets) : [];
   function patch(id: string, data: Partial<CardData>) {
     dirty();
     setNodes((old) =>
@@ -715,9 +722,6 @@ function App() {
         n.id === id ? { ...n, data: { ...n.data, ...data } } : n,
       ),
     );
-  }
-  function patchSpec(data: Partial<Spec>) {
-    if (current && spec) patch(current.id, { spec: { ...spec, ...data } });
   }
   function addAsset(asset: Asset, position?: { x: number; y: number }) {
     api("/assets/"+asset.id+"/use",{method:"POST"}).catch(()=>{});
@@ -737,7 +741,7 @@ function App() {
   }
   const customKeys=nodes.filter(n=>n.data.custom_spec).map(n=>n.data.custom_spec.package_id+':'+n.data.custom_spec.version).sort().join('|');
   useEffect(()=>{let stopped=false;const keys=[...new Set(customKeys.split('|').filter(Boolean))];Promise.all(keys.map(async key=>{if(customDefinitions[key])return [key,customDefinitions[key]];const [id,version]=key.split(':');return [key,await api('/custom-workflows/'+id+'/versions/'+version)];})).then(entries=>{if(!stopped)setCustomDefinitions((old:any)=>({...old,...Object.fromEntries(entries)}));}).catch(e=>notify(e.message));return ()=>{stopped=true;};},[customKeys]);
-  function addCustom(p:any,override?:any){if(!p&&!override){notify('工作流不存在');return;}const id=uid();const preset=config?.custom_presets?.find((t:any)=>t.spec.package_id===p?.package_id&&t.is_default);const spec=override||preset?.spec||customDefaults(p);dirty();setNodes(old=>[...old,{id,type:'card',position:flow.screenToFlowPosition({x:window.innerWidth/2-160,y:200}),style:{width:360,height:280},data:{kind:'custom',label:p?.name||'自訂生成',custom_spec:{...spec,media_assets:{},text_sources:{}}}}]);setSelected(id);setCustomOpen(false);setCreateMenu(null);}
+  function addCustom(p:any,override?:any){if(!p&&!override){notify('工作流不存在');return;}const id=uid();const preset=config?.custom_presets?.find((t:any)=>t.spec.package_id===p?.package_id&&t.is_default);const spec=override||preset?.spec||{...customDefaults(p),...defaultSource(config,'custom')};dirty();setNodes(old=>[...old,{id,type:'card',position:flow.screenToFlowPosition({x:window.innerWidth/2-160,y:200}),style:{width:360,height:280},data:{kind:'custom',label:p?.name||'自訂生成',custom_spec:{...spec,media_assets:{},text_sources:{}}}}]);setSelected(id);setCustomOpen(false);setCreateMenu(null);}
   function createFromMenu(category:'video'|'image'|'music'|'tts'){
     if(!createMenu||!config)return;
     const source=nodes.find(n=>n.id===createMenu.sourceId),asset=assets.find(a=>a.id===(source?.data.asset_id||source?.data.output_id));
@@ -750,8 +754,8 @@ function App() {
     const definition=catalog?.find(d=>d.id===preset?.spec.workflow&&supports(d))||catalog?.find(supports);
     if(!definition){notify('此生成類型目前沒有可接收此素材的工作流；請選擇其他類型。');return;}
     const field=definition.fields.find((f:any)=>f.type===kind),id=uid();
-    const base=category==='image'?imageDefaults(definition,(config.video_defaults?.provider==='runninghub'?'runninghub':'comfyui')):{kind:'audio',provider:(config.video_defaults?.provider==='runninghub'?'runninghub':'comfyui'),workflow:definition.id,values:Object.fromEntries(definition.fields.filter((f:any)=>f.type!=='audio').map((f:any)=>[f.key,f.default??''])),audio_asset_id:null};
-    const spec=preset?.spec.workflow===definition.id?{...base,...preset.spec}:base;
+    const family=category==='image'?'image':'audio';
+    const spec=defaultTemplate(config,category,specDefaults(family,definition,defaultSource(config,family,definition.id)));
     if(kind==='audio'){spec.audio_assets={[field.key]:asset!.id};if(field.key==='audio')spec.audio_asset_id=asset!.id;}
     if(kind==='image')spec.image_assets={[field.key]:asset!.id};
     dirty();setNodes(old=>[...old,{id,type:'card',position:createMenu.position,style:{width:360,height:260},data:{kind:category==='image'?'imagegen':category,label:category==='image'?'圖片生成':category==='music'?'音樂生成':'語音生成',[category==='image'?'image_spec':'audio_spec']:spec}}]);
@@ -784,7 +788,6 @@ function App() {
       setEdges((e) => [...e, makeEdge(source.id, id, assetId)]);
     if(source?.data.kind==='text')setEdges(e=>[...e,{...makeEdge(source.id,id,''),targetHandle:'prompt'}]);
     setSelected(id);
-    setInspectorTab("edit");
   }
   function createGroup(){const ids=nodes.filter(n=>n.selected||n.id===selected).map(n=>n.id);const id=uid();const next=groupNodes(nodes,ids,id);if(next===nodes){notify('按住 Shift 多選至少兩個未分組節點，再按群組');return;}dirty();setNodes(next);setSelected(id);}
   function groupAction(id:string,action:string){if(action.startsWith('color:')){patch(id,{group_color:action.slice(6)});return;}dirty();setNodes(old=>action==='ungroup'?ungroupNodes(old,id):action==='arrange'?arrangeGroup(old,id):old.map(n=>n.id===id?{...n,data:{...n.data,collapsed:!n.data.collapsed}}:n));if(action==='ungroup')setSelected(null);}
@@ -797,30 +800,30 @@ function App() {
     dirty();setNodes(old=>[...old.map(n=>n.id===owner?{...n,data:{...n.data,segments:[...ids,id]}}:n),{id,type:'card',position:{x:parent.position.x+600,y:parent.position.y+ids.length*300},data:{kind:'generation',label:'導演台第 '+(ids.length+1)+' 段',spec}}]);
     if(previous)setEdges(old=>[...old,...old.filter(e=>e.target===previous.id&&e.targetHandle!=='prompt').map(e=>({...structuredClone(e),id:uid(),target:id}))]);
   }
-  function presetBase(category:string,spec:any){
-    if(category==='video'){const {prompt,...parameters}=defaults(config!);return parameters;}
-    if(category==='motion'){const d=config?.motion_workflows?.find(d=>d.id===spec.workflow);return d?{...motionDefaults(d,spec.provider),provider_profile_id:spec.provider_profile_id}:spec;}
-    const catalog=category==='image'?config?.image_workflows:config?.audio_workflows;
-    const definition=catalog?.find(d=>d.id===spec.workflow);
-    return {kind:category==='image'?'image':'audio',provider:spec.provider,provider_profile_id:spec.provider_profile_id,workflow:spec.workflow,values:Object.fromEntries((definition?.fields||[]).filter((f:any)=>!['text','audio','image'].includes(f.type)).map((f:any)=>[f.key,f.default])),...(category==='image'?{loras:[]}:{})};
+  /** Defaults for a template choice. `factory` ignores the saved video defaults from settings. */
+  function presetBase(category:string,spec:any,factory=false){
+    if(category==='video'){const {prompt,...parameters}=defaults(factory?{...config!,video_defaults:{}}:config!);return {...parameters,provider:spec.provider,provider_profile_id:spec.provider_profile_id??null};}
+    const family=category==='image'?'image':category==='motion'?'motion':'audio';
+    const definition=(config as any)?.[family+'_workflows']?.find((d:any)=>d.id===spec.workflow);
+    return definition?specDefaults(family,definition,spec):spec;
   }
+  function familyDefinitions(category:string){return (config as any)?.[(category==='music'||category==='tts'?'audio':category)+'_workflows']||[];}
   function addAudio(category: 'music'|'tts', position?:{x:number;y:number}) {
     const definition=config?.audio_workflows?.find(d=>d.category===category);
     if(!definition)return;
     const id=uid();dirty();
-    setNodes(old=>[...old,{id,type:'card',position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:360,height:250},data:{kind:category,label:category==='music'?'音樂生成':'語音生成',audio_spec:defaultTemplate(config,category,{kind:'audio',provider:(config?.video_defaults?.provider==='runninghub'?'runninghub':'comfyui'),workflow:definition.id,values:Object.fromEntries(definition.fields.filter((f:any)=>f.type!=='audio').map((f:any)=>[f.key,f.default??''])),audio_asset_id:null})}}]);setSelected(id);
+    setNodes(old=>[...old,{id,type:'card',position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:360,height:250},data:{kind:category,label:category==='music'?'音樂生成':'語音生成',audio_spec:defaultTemplate(config,category,specDefaults('audio',definition,defaultSource(config,'audio')))}}]);setSelected(id);
   }
   function addImage(position?:{x:number;y:number}) {
     const d=config?.image_workflows?.[0];if(!d)return;const id=uid();dirty();
-    setNodes(old=>[...old,{id,type:'card',position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:360,height:260},data:{kind:'imagegen',label:'圖片生成',image_spec:defaultTemplate(config,'image',imageDefaults(d,(config?.video_defaults?.provider==='runninghub'?'runninghub':'comfyui')))}}]);setSelected(id);
+    setNodes(old=>[...old,{id,type:'card',position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:360,height:260},data:{kind:'imagegen',label:'圖片生成',image_spec:defaultTemplate(config,'image',specDefaults('image',d,defaultSource(config,'image',d.id)))}}]);setSelected(id);
   }
   function resetImage(id:string,spec:any){dirty();setEdges(old=>old.filter(e=>e.target!==id));patch(id,{image_spec:spec});}
   function addMotion(position?:{x:number;y:number},source?:any,group='motion'){
     const d=config?.motion_workflows?.find((w:any)=>(w.group||'motion')===group);if(!d){notify('目前沒有可用的工作流');return;}const id=uid();dirty();
-    const base=motionDefaults(d,(config?.video_defaults?.provider==='runninghub'?'runninghub':config?.video_defaults?.provider==='colab'?'colab':'comfyui'));
-    // A default motion template only applies to nodes of the same group (motion transfer vs video upscale).
-    const preset=config?.node_templates?.find((t:any)=>t.category==='motion'&&t.is_default);
-    const spec=preset&&(config?.motion_workflows?.find((w:any)=>w.id===preset.spec.workflow)?.group||'motion')===group?defaultTemplate(config,'motion',base):{...base,_template_id:'__default__',_template_name:'系統預設'};
+    const base=specDefaults('motion',d,defaultSource(config,'motion'));
+    // defaultTemplate only applies a starred template of the same workflow (motion transfer vs video upscale).
+    const spec=defaultTemplate(config,'motion',base);
     const asset=source&&assets.find(a=>a.id===(source.data.asset_id||source.data.output_id));
     const field=asset&&d.fields.find((f:any)=>f.type===asset.kind);
     setNodes(old=>[...old.map(n=>n.selected?{...n,selected:false}:n),{id,type:'card',selected:true,position:position||flow.screenToFlowPosition({x:window.innerWidth/2,y:200}),style:{width:380,height:280},data:{kind:'motiongen',label:d.node_label||'動作遷移',motion_spec:field?{...spec,media_assets:{[field.key]:asset!.id}}:spec}}]);
@@ -1052,35 +1055,9 @@ function App() {
       e.map((x) => (x.id === edgeId ? { ...x, data: { ...x.data, role } } : x)),
     );
   }
-  function reorder(edgeId: string, direction: number) {
-    dirty();
-    setEdges((old) => {
-      const indices = old
-        .map((e, i) => (e.target === selected ? i : -1))
-        .filter((i) => i >= 0);
-      const index = indices.findIndex((i) => old[i].id === edgeId),
-        other = index + direction;
-      if (other < 0 || other >= indices.length) return old;
-      const next = [...old];
-      [next[indices[index]], next[indices[other]]] = [
-        next[indices[other]],
-        next[indices[index]],
-      ];
-      return next;
-    });
-  }
-  function insertMention(alias: string) {
-    if (!spec) return;
-    const input = promptInput.current;
-    const end = input?.selectionStart ?? spec.prompt.length;
-    const before = spec.prompt.slice(0, end).replace(/@[^\s@]*$/, "");
-    patchSpec({ prompt: before + "@" + alias + " " + spec.prompt.slice(end) });
-    setMention(false);
-    input?.focus();
-  }
   async function showSettings() {
     try {
-      setSettings({ ...(await api("/settings")), models: config?.model_profiles, loras: config?.loras, runninghub_key: "", clear_runninghub_key: false, colab_token:"", clear_colab_token:false });
+      setSettings({ ...(await api("/settings")), models: config?.model_profiles, loras: config?.loras });
       setSettingsOpen(true);
     } catch (e: any) {
       notify(e.message);
@@ -1106,6 +1083,9 @@ function App() {
         setModal(null);
         setPreview(null);
         setSettingsOpen(false);
+        setTemplatesOpen(false);
+        setCustomOpen(false);
+        setMediaTool(null);
       }
     };
     window.addEventListener("keydown", handler);
@@ -1118,11 +1098,8 @@ function App() {
         正在開啟畫布…{toast && <p>{toast}</p>}
       </div>
     );
-  const nodeRuns = runs
-    .filter((r) => r.node_id === selected)
-    .sort((a, b) => b.created_at - a.created_at);
   return (
-    <TemplateContext.Provider value={{items:config?.node_templates||[],api,notify,baseDefaults:presetBase,refresh:async()=>setConfig(await api("/config"))}}><actions.Provider
+    <TemplateContext.Provider value={{items:config?.node_templates||[],api,notify,baseDefaults:presetBase,definitions:familyDefinitions,refresh:async()=>setConfig(await api("/config"))}}><actions.Provider
       value={{ setCustomMedia,customDefinitions,editCustom:(id,spec)=>patch(id,{custom_spec:spec}),applyCustom:(id,preset)=>{dirty();setEdges(old=>old.filter(e=>e.target!==id));patch(id,{custom_spec:{...preset.spec,_preset_id:preset.id,media_assets:{},text_sources:{}}});},previewCustom:async(id)=>{try{const spec=payload(id);for(const [key,source] of Object.entries(spec.text_sources||{}))spec.values[key]=nodes.find(n=>n.id===source)?.data.text||'';spec.text_sources={};setPreview(await api('/workflow/preview',{method:'POST',body:JSON.stringify(spec)}));}catch(e:any){notify(e.message);}},saveCustomPreset:async(preset)=>{try{await api('/custom-workflows/presets',{method:'POST',body:JSON.stringify(preset)});setConfig(await api('/config'));notify('模板已儲存，可在自訂工作流管理設為預設');}catch(e:any){notify(e.message);}},cancel:(id)=>{api('/runs/'+id+'/cancel',{method:'POST'}).then(()=>notify('已請求取消，等待服務回應')).catch(()=>notify('取消失敗'));},groupAction,rename:(id,name)=>patch(id,{label:name}),setRole,restoreVideo:(id,spec)=>{dirty();setEdges(old=>old.filter(e=>!(e.target===id&&e.targetHandle==='prompt')));patch(id,{spec:{...spec,_template_id:'',_template_name:'',prompt_source:null,motion_context:false,context_run_id:null,context_video_asset_id:null}});}, nodes, setSegments:(id,segments)=>patch(id,{segments}),addSegment,generateSegment:(id,previous,asset)=>generate(id,undefined,{motion_context:true,context_run_id:previous||null,context_video_asset_id:asset||null}),focusNode:id=>{setSelected(id);flow.fitView({nodes:[{id}],duration:250,maxZoom:1});}, editImage:(id,spec)=>patch(id,{image_spec:spec}), resetImage, editMotion:(id,spec)=>patch(id,{motion_spec:spec}), resetMotion, editAudio:(id,spec)=>patch(id,{audio_spec:spec}), resetAudio, bindAudio, audioOutput:(id,asset)=>patch(id,{output_id:asset}), assets, runs, duplicate, preview: setModal, remove, generate, editText: (id, text) => patch(id, {text}), config, edges, editSpec: (id, value)=>{dirty();if(value.mode){let count=0;setEdges(old=>old.flatMap(e=>{if(e.target!==id||e.targetHandle==='prompt'||e.targetHandle==='drive_audio')return [e];const a=assets.find(a=>a.id===e.data?.asset_id);if(!a)return [e];if(value.mode==='T2VA')return [];if(a.kind!=='image')return [e];const roles=value.mode==='I2VA'?['first']:value.mode==='L2VA'?['last']:value.mode==='FL2VA'?['first','last']:null;const role=roles?roles[count++]:'reference';return role?[{...e,data:{...e.data,role}}]:[];}));}setNodes(old=>old.map(n=>n.id===id&&n.data.spec?{...n,data:{...n.data,spec:{...n.data.spec,...value}}}:n));}, pickReferences: (id,role)=>setLibraryPanel({scope:"project",target:id,role}), openAssistant: setAssistantNode, removeReference: edgeId=>{dirty();setEdges(old=>old.filter(e=>e.id!==edgeId));} }}
     >
       <main>
@@ -1315,7 +1292,6 @@ function App() {
               onNodeClick={(_, n) => {
                 setCreateMenu(null);
                 setSelected(n.id);
-                setInspectorTab("edit");
                 setPreview(null);
               }}
               onNodeDoubleClick={(event, n) => {
@@ -1508,7 +1484,7 @@ function App() {
                   <X size={20} />
                 </button>
               </header>
-              <p className="help">以下是實際送給 T8 的提示詞與標籤。</p>
+              <p className="help">實際送出的提示詞與素材標籤。</p>
               {preview.mapping.map((r: any) => (
                 <div className="mapping-row" key={r.tag}>
                   <strong>@{r.alias}</strong>
@@ -1563,8 +1539,10 @@ function App() {
                     await api("/settings", {
                       method: "PUT",
                       body: JSON.stringify({
-                        ...settings,
-                        runninghub_key: settings.runninghub_key || undefined,
+                        provider_profiles: settings.provider_profiles,
+                        models: settings.models,
+                        loras: settings.loras,
+                        video_defaults: settings.video_defaults,
                       }),
                     });
                     setConfig(await api("/config"));

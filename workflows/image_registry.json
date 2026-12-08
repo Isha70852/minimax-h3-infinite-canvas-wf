@@ -55,7 +55,7 @@
         "default": 25,
         "min": 1,
         "max": 200,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "cfg",
@@ -67,7 +67,7 @@
         "min": 0,
         "max": 100,
         "step": 0.1,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -76,7 +76,7 @@
         "node": "8",
         "input": "sampler_name",
         "default": "er_sde",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -85,7 +85,40 @@
         "node": "8",
         "input": "scheduler",
         "default": "simple",
-        "advanced": true
+        "group": "advanced"
+      },
+      {
+        "key": "slg_start",
+        "label": "SLG 開始",
+        "type": "number",
+        "node": "2",
+        "input": "start_percent",
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01,
+        "default": 0
+      },
+      {
+        "key": "slg_end",
+        "label": "SLG 結束",
+        "type": "number",
+        "node": "2",
+        "input": "end_percent",
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01,
+        "default": 0.5
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "8",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "lora": {
@@ -152,7 +185,7 @@
         "default": 8,
         "min": 1,
         "max": 200,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -161,7 +194,7 @@
         "node": "66",
         "input": "sampler_name",
         "default": "euler",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -170,7 +203,40 @@
         "node": "66",
         "input": "scheduler",
         "default": "simple",
-        "advanced": true
+        "group": "advanced"
+      },
+      {
+        "key": "cfg",
+        "label": "CFG",
+        "type": "number",
+        "node": "66",
+        "input": "cfg",
+        "min": 0,
+        "max": 30,
+        "group": "advanced",
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "number",
+        "node": "65",
+        "input": "shift",
+        "min": 0,
+        "max": 20,
+        "group": "advanced",
+        "step": 0.1,
+        "default": 3
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "66",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "lora": {
@@ -246,7 +312,7 @@
         "default": 30,
         "min": 1,
         "max": 200,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "cfg",
@@ -258,7 +324,7 @@
         "min": 0,
         "max": 100,
         "step": 0.1,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -267,7 +333,7 @@
         "node": "97",
         "input": "sampler_name",
         "default": "euler",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -276,7 +342,16 @@
         "node": "97",
         "input": "scheduler",
         "default": "simple",
-        "advanced": true
+        "group": "advanced"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "97",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "lora": {
@@ -368,6 +443,56 @@
           "keep_size": false
         },
         "multiple": 16
+      },
+      {
+        "key": "steps",
+        "label": "Steps",
+        "type": "integer",
+        "node": "158",
+        "input": "steps",
+        "min": 1,
+        "max": 200,
+        "group": "advanced",
+        "default": 4
+      },
+      {
+        "key": "cfg",
+        "label": "CFG",
+        "type": "number",
+        "node": "158",
+        "input": "cfg",
+        "min": 0,
+        "max": 30,
+        "group": "advanced",
+        "step": 0.1,
+        "default": 1
+      },
+      {
+        "key": "sampler",
+        "label": "Sampler",
+        "type": "string",
+        "node": "158",
+        "input": "sampler_name",
+        "group": "advanced",
+        "default": "euler"
+      },
+      {
+        "key": "scheduler",
+        "label": "Scheduler",
+        "type": "string",
+        "node": "158",
+        "input": "scheduler",
+        "group": "advanced",
+        "default": "simple"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "158",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "model_clip": {
@@ -470,7 +595,7 @@
         "default": 6,
         "min": 1,
         "max": 200,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "cfg",
@@ -482,7 +607,7 @@
         "min": 0,
         "max": 100,
         "step": 0.1,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -491,7 +616,7 @@
         "node": "38",
         "input": "sampler_name",
         "default": "lcm",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -500,7 +625,7 @@
         "node": "38",
         "input": "scheduler",
         "default": "simple",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "text_encoder",
@@ -509,7 +634,16 @@
         "node": "30",
         "input": "clip_name",
         "default": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "advanced": true
+        "group": "advanced"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "38",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "lora": {
@@ -663,7 +797,7 @@
         "default": 6,
         "min": 1,
         "max": 200,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "cfg",
@@ -675,7 +809,7 @@
         "min": 0,
         "max": 100,
         "step": 0.1,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -684,7 +818,7 @@
         "node": "38",
         "input": "sampler_name",
         "default": "lcm",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -693,7 +827,7 @@
         "node": "38",
         "input": "scheduler",
         "default": "simple",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "text_encoder",
@@ -702,7 +836,16 @@
         "node": "30",
         "input": "clip_name",
         "default": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "advanced": true
+        "group": "advanced"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "38",
+        "input": "seed",
+        "default": -1,
+        "group": "advanced"
       }
     ],
     "multi_image": {
@@ -788,7 +931,7 @@
           "nearest-exact"
         ],
         "default": "lanczos",
-        "advanced": true
+        "group": "advanced"
       }
     ]
   }

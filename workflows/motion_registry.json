@@ -200,7 +200,7 @@
         "default": "wan2.1_14B_SCAIL_2_int8_convrot.safetensors",
         "node": "1",
         "input": "unet_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "steps",
@@ -212,7 +212,7 @@
         "default": 6,
         "node": "18",
         "input": "steps",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "cfg",
@@ -224,7 +224,7 @@
         "default": 1.0,
         "node": "105",
         "input": "cfg",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "shift",
@@ -236,7 +236,7 @@
         "default": 5.0,
         "node": "4",
         "input": "shift",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sampler",
@@ -245,7 +245,7 @@
         "default": "euler",
         "node": "17",
         "input": "sampler_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "scheduler",
@@ -254,7 +254,7 @@
         "default": "simple",
         "node": "18",
         "input": "scheduler",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "distill_lora_strength",
@@ -266,7 +266,7 @@
         "default": 0.8,
         "node": "3",
         "input": "strength_model",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "dpo_lora_strength",
@@ -278,7 +278,7 @@
         "default": 1.0,
         "node": "2",
         "input": "strength_model",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "pose_strength",
@@ -290,7 +290,7 @@
         "default": 1.0,
         "node": "104",
         "input": "pose_strength",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "pose_start",
@@ -302,7 +302,7 @@
         "default": 0.0,
         "node": "104",
         "input": "pose_start",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "pose_end",
@@ -314,7 +314,7 @@
         "default": 1.0,
         "node": "104",
         "input": "pose_end",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "detection_threshold",
@@ -324,7 +324,7 @@
         "max": 1,
         "step": 0.01,
         "default": 0.5,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "max_objects",
@@ -334,7 +334,7 @@
         "max": 64,
         "step": 1,
         "default": 4,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sort_by",
@@ -348,7 +348,7 @@
         "default": "left_to_right",
         "node": "103",
         "input": "sort_by",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "object_indices",
@@ -358,17 +358,17 @@
         "optional": true,
         "node": "103",
         "input": "object_indices",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "color_match",
         "label": "分段色彩校正",
         "type": "boolean",
         "default": true,
-        "advanced": true,
         "show_when": {
           "length_mode": "extend"
-        }
+        },
+        "group": "advanced"
       },
       {
         "key": "negative_prompt",
@@ -378,7 +378,7 @@
         "optional": true,
         "node": "10",
         "input": "text",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "detect_interval",
@@ -388,7 +388,7 @@
         "max": 30,
         "step": 1,
         "default": 1,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "crf",
@@ -400,7 +400,7 @@
         "default": 19,
         "node": "400",
         "input": "crf",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "dpo_lora_name",
@@ -409,7 +409,7 @@
         "default": "wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",
         "node": "2",
         "input": "lora_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "distill_lora_name",
@@ -418,7 +418,7 @@
         "default": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
         "node": "3",
         "input": "lora_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "text_encoder",
@@ -427,7 +427,7 @@
         "default": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
         "node": "5",
         "input": "clip_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "vae",
@@ -436,7 +436,7 @@
         "default": "Wan2_1_VAE_bf16.safetensors",
         "node": "6",
         "input": "vae_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "clip_vision",
@@ -445,7 +445,7 @@
         "default": "clip_vision_h.safetensors",
         "node": "7",
         "input": "clip_name",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "sam_model",
@@ -454,7 +454,7 @@
         "default": "sam3.1_multiplex_fp16.safetensors",
         "node": "8",
         "input": "ckpt_name",
-        "advanced": true
+        "group": "advanced"
       }
     ]
   },
@@ -521,7 +521,7 @@
         "default": 1,
         "node": "209",
         "input": "detail",
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "unet_name",
@@ -529,7 +529,7 @@
         "type": "string",
         "default": "",
         "optional": true,
-        "advanced": true
+        "group": "advanced"
       },
       {
         "key": "vae_name",
@@ -537,7 +537,7 @@
         "type": "string",
         "default": "",
         "optional": true,
-        "advanced": true
+        "group": "advanced"
       }
     ]
   }

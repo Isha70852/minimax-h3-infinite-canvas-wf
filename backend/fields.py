@@ -23,6 +23,9 @@ SEED_MAX = 2 ** 63 - 1
 # Widgets that only name outputs, show previews or hold upload placeholders.
 SKIP_INPUTS = {'filename_prefix', 'preview', 'audioUI', 'upload', 'save_output', 'save_metadata', 'pingpong',
                'loop_count', 'fw_video_preview', 'batch_size', 'images', 'image', 'audio', 'video', 'file', 'text'}
+INTEGER_SUFFIXES = ('steps', '_k', 'count', 'frames', 'length', 'width', 'height', 'tokens', 'beams', 'runs', 'interval',
+                    'layers', 'multiple', 'window', 'chunks', 'index', 'objects', 'seed', 'size', 'rate', 'resolution_steps')
+INTEGER_NAMES = {'top_k', 'max_duration', 'crf', 'penalty_window'}
 SKIP_CLASSES = {'PreviewAny', 'PreviewImage', 'PreviewAudio', 'Note', 'MarkdownNote'}
 
 
@@ -107,9 +110,11 @@ def auto_fields(entry, graph):
     bound = {tuple(t) for f in entry['fields'] for t in targets(f)}
     hidden = {tuple(x.split('.', 1)) for x in entry.get('hidden_inputs', [])}
     active = set(entry.get('active_nodes') or graph)
+    # The LoRA placeholder is replaced by the compiler, and unreachable nodes never run.
+    hidden_nodes = {*entry.get('hidden_nodes', []), entry.get('lora', {}).get('placeholder')} | (set(graph) - reachable(graph, entry))
     result = []
     for node_id, node in graph.items():
-        if node_id not in active or node['class_type'] in SKIP_CLASSES or node_id in entry.get('hidden_nodes', []):
+        if node_id not in active or node['class_type'] in SKIP_CLASSES or node_id in hidden_nodes:
             continue
         for name, value in node['inputs'].items():
             if isinstance(value, list) or (node_id, name) in bound or (node_id, name) in hidden or name in SKIP_INPUTS:
@@ -119,7 +124,8 @@ def auto_fields(entry, graph):
             elif isinstance(value, bool):
                 kind = 'boolean'
             elif isinstance(value, int):
-                kind = 'integer'
+                # Templates store 1 for floats such as denoise or cfg; only count-like names are integers.
+                kind = 'integer' if name.endswith(INTEGER_SUFFIXES) or name in INTEGER_NAMES else 'number'
             elif isinstance(value, float):
                 kind = 'number'
             elif isinstance(value, str):
@@ -130,6 +136,28 @@ def auto_fields(entry, graph):
             result.append({'key': f'@{node_id}.{name}', 'label': name, 'node_label': f'{title} #{node_id}', 'type': kind,
                            'node': node_id, 'input': name, 'default': value, 'group': 'expert', 'optional': True})
     return result
+
+
+def reachable(graph, entry):
+    """Nodes feeding the declared output(s); everything else is an unused example node."""
+    outputs = entry.get('output')
+    roots = [outputs] if isinstance(outputs, str) else list(outputs or [])
+    if not roots:
+        return set(graph)
+    seen, stack = set(), [r for r in roots if r in graph]
+    while stack:
+        node_id = stack.pop()
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        for value in graph[node_id]['inputs'].values():
+            if isinstance(value, list) and len(value) == 2 and str(value[0]) in graph:
+                stack.append(str(value[0]))
+    # Nodes a transform may wire in later (multi-image chains, optional branches) stay visible.
+    for key in ('multi_image', 'match_input', 'optional_branch'):
+        spec = entry.get(key) or {}
+        seen |= {str(v) for v in (spec.get('chain') or [])} | {str(spec[k]) for k in ('node', 'load', 'output', 'remove') if k in spec}
+    return seen
 
 
 def all_fields(entry):
