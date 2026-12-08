@@ -1,8 +1,5 @@
 import asyncio
 import contextlib
-import json
-import hashlib
-import mimetypes
 import re
 import secrets
 import subprocess
@@ -21,24 +18,25 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from . import storage as db
-from . import provider_profiles, custom_workflows
+from . import provider_profiles, custom_workflows, families, fields, sources, tela
 from .custom_workflows import CustomGeneration
 from . import node_templates, connection_errors, directors
 from . import library
 from . import recycle
 from . import latent_transport
-from .capabilities import CAPABILITIES
 from . import prompting
 from . import image_workflows
 from .image_workflows import ImageGeneration
 from . import motion_workflows
 from .motion_workflows import MotionGeneration
-from .audio_workflows import AudioGeneration, REGISTRY, catalog, compile_audio, resolve_text
+from . import audio_workflows
+from .audio_workflows import AudioGeneration, catalog
 from .providers import provider, ProviderRejected
-from .workflow import VIDEO_REGISTRY, Generation, compile_workflow, MODELS, LORAS, ASPECTS, ROOT, HYPERFLOW_MODELS
+from .workflow import VIDEO_REGISTRY, Generation, MODELS, LORAS, ASPECTS, ROOT, HYPERFLOW_MODELS
 
 workers = {}
-ACTIVE = {'uploading', 'submitting', 'queued', 'running', 'downloading', 'reconnecting'}
+ACTIVE = db.ACTIVE
+MAX_OUTPUT_BYTES = 8 * 1024 ** 3
 
 
 def require(kind, id):
@@ -57,17 +55,8 @@ def public_run(run):
     return {k: v for k, v in run.items() if k not in ('connection',)}
 
 
-def parse_spec(value):
-    if value.get('kind')=='custom': return CustomGeneration(**value)
-    if value.get('kind')=='motion': return MotionGeneration(**value)
-    return ImageGeneration(**value) if value.get('kind') == 'image' else AudioGeneration(**value) if value.get('kind') == 'audio' else Generation(**value)
-
-
-def compile_spec(spec, assets, filenames=None, seed=0):
-    if isinstance(spec, CustomGeneration): return custom_workflows.compile_custom(spec,assets,filenames,seed)
-    if isinstance(spec, ImageGeneration): return image_workflows.compile_image(spec, assets, filenames, seed)
-    if isinstance(spec, MotionGeneration): return motion_workflows.compile_motion(spec, assets, filenames, seed)
-    return compile_audio(spec, assets, filenames, seed) if isinstance(spec, AudioGeneration) else compile_workflow(spec, assets, filenames, seed)
+parse_spec = families.parse
+compile_spec = families.compile
 
 
 def assets_for(spec):
@@ -77,6 +66,48 @@ def assets_for(spec):
     if isinstance(spec, Generation) and spec.drive_audio_asset_id:
         assets[spec.drive_audio_asset_id]=require('assets',spec.drive_audio_asset_id)
     return assets
+
+
+def redact(message):
+    for secret in provider_profiles.secrets_in_use(db.settings()):
+        message = message.replace(secret, '[redacted]')
+    return message
+
+
+async def fetch(engine, url, path, limit):
+    async with httpx.AsyncClient(timeout=180, follow_redirects=engine.follow_redirects, headers=engine.download_headers) as client:
+        async with client.stream('GET', url) as response:
+            response.raise_for_status()
+            size = 0
+            with path.open('wb') as file:
+                async for chunk in response.aiter_bytes():
+                    size += len(chunk)
+                    if size > limit:
+                        raise ValueError('生成結果檔案過大。')
+                    file.write(chunk)
+
+
+async def save_outputs(id, run, engine, result):
+    outputs = []
+    for output in result['outputs']:
+        ext = Path(output['filename']).suffix.lower()
+        if ext not in db.OUTPUT_EXTENSIONS:
+            continue
+        filename = uuid.uuid4().hex + ext
+        path = db.MEDIA / filename
+        try:
+            if await finish_cancel(id, engine): return None
+            await fetch(engine, output['url'], path, MAX_OUTPUT_BYTES)
+            kind = db.media_kind(ext) or 'image'
+            generation_pass=run.get('compiled',{}).get('output_passes',{}).get(str(output.get('node_id')))
+            pass_name={'first':'一採','second':'二採'}.get(generation_pass,'生成結果')
+            aid = uuid.uuid4().hex
+            asset = db.put('assets', aid, {'scope': 'project', 'project_id': run['project_id'], 'project_ids': [run['project_id']], 'name': f"{pass_name} {len(outputs) + 1}{ext}", 'generation_pass':generation_pass, 'output_node_id':output.get('node_id'), 'filename': filename, 'kind': kind, 'url': '/media/' + filename, 'run_id': id, 'size': path.stat().st_size})
+            outputs.append(asset)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+    return outputs
 
 
 async def execute(id):
@@ -90,8 +121,7 @@ async def execute(id):
         if not run.get('remote_id'):
             if await finish_cancel(id,engine): return
             assets = assets_for(spec)
-            compiled = compile_spec(spec, assets, seed=int(run['seed']))
-            await engine.preflight(compiled['workflow'])
+            await engine.preflight(run['compiled'])
             filenames = {}
             for index, asset in enumerate(assets.values()):
                 update_run(id, stage=f'上傳素材 {index + 1}/{len(assets)}')
@@ -99,9 +129,9 @@ async def execute(id):
             if await finish_cancel(id,engine): return
             compiled = compile_spec(spec, assets, filenames, seed=int(run['seed']))
             update_run(id, compiled=compiled, status='submitting', stage='提交生成任務')
-            task_id = await engine.submit(compiled['workflow'], id, int(run['seed']))
+            task_id = await engine.submit(compiled, id)
             run = update_run(id, remote_id=task_id, status='queued', stage='等待運算資源')
-        if spec.provider == 'comfyui':
+        if engine.progress:
             watcher = asyncio.create_task(engine.watch(id, run['remote_id'], lambda **kw: update_run(id, **kw)))
         errors = 0
         while True:
@@ -120,56 +150,31 @@ async def execute(id):
                 update_run(id, usage=result['usage'], task_usage_list=result.get('task_usage_list', []))
             if result['status'] == 'success':
                 update_run(id, status='downloading', stage='保存生成結果', progress=None)
-                outputs = []
-                for output in result['outputs']:
-                    ext = Path(output['filename']).suffix.lower()
-                    if ext not in ('.mp4', '.webm', '.mov', '.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.flac', '.ogg', '.gif', '.glb', '.gltf', '.obj', '.ply', '.stl', '.zip'):
-                        continue
-                    filename = uuid.uuid4().hex + ext
-                    path = db.MEDIA / filename
-                    try:
-                        async with httpx.AsyncClient(timeout=180, follow_redirects=spec.provider!='colab', headers=getattr(engine,'download_headers',{})) as client:
-                            async with client.stream('GET', output['url']) as response:
-                                response.raise_for_status()
-                                with path.open('wb') as file:
-                                    async for chunk in response.aiter_bytes():
-                                        file.write(chunk)
-                        kind = 'model' if ext in ('.glb','.gltf','.obj','.ply','.stl','.zip') else 'video' if ext in ('.mp4', '.webm', '.mov') else 'audio' if ext in ('.wav', '.mp3', '.flac', '.ogg') else 'image'
-                        generation_pass=run.get('compiled',{}).get('output_passes',{}).get(str(output.get('node_id')))
-                        pass_name={'first':'一採','second':'二採'}.get(generation_pass,'生成結果')
-                        aid = uuid.uuid4().hex
-                        asset = db.put('assets', aid, {'scope': 'project', 'project_id': run['project_id'], 'name': f"{pass_name} {len(outputs) + 1}{ext}", 'generation_pass':generation_pass, 'output_node_id':output.get('node_id'), 'filename': filename, 'kind': kind, 'url': '/media/' + filename, 'run_id': id, 'size': path.stat().st_size})
-                        outputs.append(asset)
-                    except Exception:
-                        path.unlink(missing_ok=True)
-                        raise
+                outputs = await save_outputs(id, require('runs', id), engine, result)
+                if outputs is None: return
                 if not outputs:
                     raise ValueError('遠端任務完成，但沒有可保存的圖片、影片或聲音輸出。')
                 update_run(id, outputs=outputs)
                 latents=[]
                 for output in result.get('latents',[]):
-                    if Path(output['filename']).suffix.lower() in ('.safetensors','.latent','.zip'):
-                        latents.append(await latent_transport.download(output,id))
+                    if Path(output['filename']).suffix.lower() in db.LATENT_EXTENSIONS:
+                        latents.append(await latent_transport.download(output,id,engine.download_headers,engine.follow_redirects))
+                if result.get('cleanup') and hasattr(engine, 'finished'):
+                    await engine.finished(result['cleanup'])
                 update_run(id, status='success', stage='生成完成', progress=100, outputs=outputs, latents=latents, finished_at=time.time(), error=None)
                 return
             previous = require('runs', id)
             if result['status'] in ('running', 'queued'):
-                update_run(id, status=result['status'], stage='正在生成' if result['status'] == 'running' else '等待運算資源', progress=None)
+                # A live progress channel owns stage/progress once the task is running.
+                if not (engine.progress and previous['status'] == 'running'):
+                    update_run(id, status=result['status'], stage='正在生成' if result['status'] == 'running' else '等待運算資源', progress=result.get('progress'))
             elif previous['status'] == 'reconnecting':
                 update_run(id, status='queued', stage='已恢復連線，等待遠端結果')
-            await asyncio.sleep(3 if spec.provider == 'comfyui' else 5)
+            await asyncio.sleep(3 if engine.kind in ('comfyui', 'tela') else 5)
     except asyncio.CancelledError:
         raise
     except Exception as error:
-        message = str(error)
-        for profile in provider_profiles.profiles(db.settings()):
-            for field in provider_profiles.SECRETS:
-                if profile.get(field): message=message.replace(profile[field],'[redacted]')
-        key = db.settings().get('runninghub_key', '')
-        colab_secret=db.settings().get('colab_token','')
-        if colab_secret: message=message.replace(colab_secret,'[redacted]')
-        if key:
-            message = message.replace(key, '[redacted]')
+        message = redact(str(error))
         state = require('runs', id)
         uncertain = state['status'] == 'submitting' and not state.get('remote_id') and not isinstance(error, ProviderRejected)
         update_run(id, status='attention' if uncertain else 'failed', error=message[:6000],
@@ -240,18 +245,24 @@ async def invalid(request, error):
 def config():
     values = db.settings()
     profiles = values.get('models') or [{'name': name, 'shift_enabled': False, 'shift_video': 6, 'shift_audio': 3} for name in MODELS]
-    return {'custom_workflows':custom_workflows.catalog(),'custom_categories':custom_workflows.categories(),'custom_models':custom_workflows.models(),'custom_presets':custom_workflows.presets(),'provider_profiles': provider_profiles.public(values,catalog=True), 'node_templates': node_templates.templates(), 'models': [m['name'] for m in profiles], 'model_profiles': profiles, 'image_workflows': image_workflows.catalog(), 'motion_workflows': motion_workflows.catalog(), 'audio_workflows': catalog(), 'video_two_pass_parameters': VIDEO_REGISTRY['two_pass_parameters'], 'video_defaults': values.get('video_defaults', {}), 'loras': values.get('loras') or LORAS, 'hyperflow_models': HYPERFLOW_MODELS, 'aspects': ASPECTS}
+    return {'custom_workflows':custom_workflows.catalog(),'custom_categories':custom_workflows.categories(),'custom_models':custom_workflows.models(),'custom_presets':custom_workflows.presets(),
+            'provider_profiles': provider_profiles.public(values,catalog=True), 'source_capabilities': sources.capabilities(), 'tela': tela.catalog(),
+            'node_templates': node_templates.templates(), 'models': [m['name'] for m in profiles], 'model_profiles': profiles,
+            'image_workflows': image_workflows.catalog(), 'motion_workflows': motion_workflows.catalog(), 'audio_workflows': catalog(),
+            'video_two_pass_parameters': VIDEO_REGISTRY['two_pass_parameters'], 'video_defaults': values.get('video_defaults', {}),
+            'loras': values.get('loras') or LORAS, 'hyperflow_models': HYPERFLOW_MODELS, 'aspects': ASPECTS}
 
 
 @app.get('/api/capabilities')
 def capabilities():
-    return CAPABILITIES
+    return sources.capabilities()
 
 
 @app.get('/api/settings')
 def settings():
-    settings = db.settings()
-    return {**{k: v for k, v in settings.items() if k not in ('runninghub_key','colab_token','provider_profiles')}, 'provider_profiles':provider_profiles.public(settings), 'has_colab_token':bool(settings.get('colab_token')), 'has_key': bool(settings['runninghub_key'])}
+    values = db.settings()
+    hidden = {*sources.ALL_FIELDS, 'provider_profiles', 'provider_default_names'}
+    return {**{k: v for k, v in values.items() if k not in hidden}, 'provider_profiles': provider_profiles.public(values)}
 
 
 class ModelEntry(BaseModel):
@@ -262,79 +273,66 @@ class ModelEntry(BaseModel):
 
 
 class Settings(BaseModel):
+    """Partial update: omitted fields keep their stored value."""
     provider_profiles: list[dict] | None = None
-    colab_url: str = ''
-    colab_token: str | None = None
-    clear_colab_token: bool = False
-    comfy_url: str = 'http://127.0.0.1:8188'
-    runninghub_url: str = 'https://www.runninghub.cn'
-    runninghub_key: str | None = None
-    workflow_id: str = ''
-    motion_workflow_id: str = ''
-    instance_type: str = 'default'
     models: list[ModelEntry] | None = Field(default=None, min_length=1, max_length=100)
     loras: list[str] | None = Field(default=None, min_length=1, max_length=100)
-    clear_runninghub_key: bool = False
-    image_workflow_ids: dict[str,str] | None = None
-    audio_workflow_ids: dict[str,str] | None = None
-    motion_workflow_ids: dict[str,str] | None = None
     video_defaults: dict | None = None
 
 
 @app.put('/api/settings')
 def save_settings(body: Settings):
-    body.motion_workflow_id = body.motion_workflow_id.strip()
-    if body.motion_workflow_id and not body.motion_workflow_id.isdigit():
-        raise ValueError("Motion Context 工作流 ID 必須為數字。")
     if body.loras and any(not n.strip() or len(n) > 500 for n in body.loras):
         raise ValueError('LoRA 檔名不可空白或超過 500 字。')
     if body.models and any(not m.name.strip() for m in body.models):
         raise ValueError('模型檔名不可空白。')
-    for url in (body.comfy_url, body.runninghub_url, *([body.colab_url] if body.colab_url else [])):
-        parsed = urlparse(url)
-        if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError('服務網址必須是有效的 HTTP/HTTPS 網址。')
-    if body.runninghub_url.rstrip('/') not in ('https://www.runninghub.cn', 'https://www.runninghub.ai'):
-        raise ValueError('RunningHub 僅支援官方 cn / ai API 網址。')
-    if body.instance_type not in ('default', 'plus', 'ultra'):
-        raise ValueError('不支援的 RunningHub 機型。')
-    data = body.model_dump(exclude_none=True, exclude={'clear_runninghub_key','clear_colab_token'})
-    if body.image_workflow_ids is not None:
-        if set(body.image_workflow_ids) - image_workflows.REGISTRY.keys(): raise ValueError('不支援的圖片工作流。')
-        if any(v and not v.isdigit() for v in body.image_workflow_ids.values()): raise ValueError('工作流 ID 必須為數字。')
-    if body.audio_workflow_ids is not None:
-        if set(body.audio_workflow_ids) - REGISTRY.keys(): raise ValueError('不支援的音訊工作流。')
-        if any(v and not v.isdigit() for v in body.audio_workflow_ids.values()): raise ValueError('工作流 ID 必須為數字。')
-    if body.motion_workflow_ids is not None:
-        if set(body.motion_workflow_ids) - motion_workflows.REGISTRY.keys(): raise ValueError('不支援的動作遷移工作流。')
-        if any(v and not v.isdigit() for v in body.motion_workflow_ids.values()): raise ValueError('工作流 ID 必須為數字。')
+    data = {}
+    if body.models:
+        data['models'] = [{**m.model_dump(), 'name': m.name.strip()} for m in body.models]
+    if body.loras:
+        data['loras'] = [n.strip() for n in body.loras]
     if body.video_defaults is not None:
         defaults = Generation(**{**body.video_defaults, 'prompt': 'default', 'references': []}).model_dump()
         data['video_defaults'] = {k:v for k,v in defaults.items() if k not in ('prompt','references')}
-    if body.clear_colab_token: data['colab_token']=''
-    elif not body.colab_token: data.pop('colab_token',None)
-    if body.clear_runninghub_key:
-        data['runninghub_key'] = ''
-    if body.models:
-        data['models'] = [{**m, 'name': m['name'].strip()} for m in data['models']]
-    if body.loras:
-        data['loras'] = [n.strip() for n in body.loras]
-    if body.provider_profiles is not None: data.update(provider_profiles.merge(body.provider_profiles,db.settings()))
-    db.put('settings', 'default', {**db.settings(), **data})
+    if body.provider_profiles is not None:
+        provider_profiles.store(body.provider_profiles)
+    db.put('settings', 'default', {**(db.get('settings', 'default') or {}), **data})
     return settings()
+
+
+def feature_nodes():
+    """Node classes each built-in feature needs, for the connection check."""
+    result = {'MiniMax H3 影片': {n['class_type'] for n in fields.template(VIDEO_REGISTRY['template']).values()}}
+    for registry in (image_workflows.REGISTRY, audio_workflows.REGISTRY, motion_workflows.REGISTRY):
+        for entry in registry.values():
+            result[entry['name']] = {n['class_type'] for n in fields.template(entry['template']).values()}
+    return result
 
 
 @app.post('/api/connections/check')
 async def check_connection(profile_id: str | None = None):
-    async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
-        try:
-            response = await client.get(provider_profiles.resolve(db.settings(),{'provider':'comfyui','provider_profile_id':profile_id})['comfy_url'].rstrip('/') + '/object_info')
-            response.raise_for_status()
-            info = response.json()
-            required = ['MiniMaxH3AudioConditioningT8', 'MiniMaxLowVRAMAttention', 'MiniMaxChunkFeedForward', 'MiniMaxH3SigmaShift', 'ModelAttentionBackend', 'BlockSparseAttention']
-            return {'ok': True, 'missing': [name for name in required if name not in info]}
-        except httpx.HTTPError as error:
-            return {'ok': False, 'error': str(error)}
+    profile = provider_profiles.find(db.settings(), profile_id or 'default:comfyui')
+    if not profile:
+        raise HTTPException(404, '找不到此來源。')
+    if profile['provider'] == 'runninghub':
+        return {'ok': True, 'features': [], 'note': 'RunningHub 不提供節點清單；送出時由工作流 ID 驗證。'}
+    try:
+        engine = provider(profile['provider'], provider_profiles.resolve(db.settings(), {'provider': profile['provider'], 'provider_profile_id': profile['id']}))
+    except ValueError as error:
+        return {'ok': False, 'error': str(error)}
+    try:
+        if profile['provider'] == 'tela':
+            health = await engine.client.get('/health', timeout=8)
+            health.raise_for_status()
+            models = (await engine.client.get('/v1/models', timeout=8)).json().get('data', [])
+            return {'ok': True, 'features': [], 'models': [m.get('id') for m in models], 'gpu': health.json().get('gpu')}
+        info = await asyncio.wait_for(engine.object_info(), 30)
+        features = [{'name': name, 'missing': sorted(needed - info.keys())} for name, needed in feature_nodes().items()]
+        return {'ok': True, 'features': features, 'missing': sorted({m for f in features for m in f['missing']})}
+    except (httpx.HTTPError, asyncio.TimeoutError, ValueError) as error:
+        return {'ok': False, 'error': redact(str(error))[:500]}
+    finally:
+        await engine.close()
 
 
 class Project(BaseModel):
@@ -480,11 +478,12 @@ async def upload(file: UploadFile, project_id: str | None = None, scope: str = '
         raise ValueError('無法匯入素材：' + str(error)) from error
     finally:
         await file.close()
-    return db.put('assets', id, {'scope': scope, 'project_id': project_id if scope == 'project' else None, 'name': name, 'filename': path.name, 'kind': kind, 'url': '/media/' + path.name, 'size': path.stat().st_size})
+    owner = project_id if scope == 'project' else None
+    return db.put('assets', id, {'scope': scope, 'project_id': owner, 'project_ids': [owner] if owner else [], 'name': name, 'filename': path.name, 'kind': kind, 'url': '/media/' + path.name, 'size': path.stat().st_size})
 
 
 @app.post('/api/workflow/preview')
-def preview(spec: Generation | AudioGeneration | ImageGeneration | CustomGeneration | MotionGeneration):
+def preview(spec: families.Spec):
     return compile_spec(spec, assets_for(spec), seed=0)
 
 
@@ -492,7 +491,27 @@ class RunRequest(BaseModel):
     project_id: str
     node_id: str
     request_id: str = Field(min_length=8, max_length=100)
-    spec: Generation | AudioGeneration | ImageGeneration | CustomGeneration | MotionGeneration
+    spec: families.Spec
+
+
+def resolve_video(spec, project, project_id):
+    if spec.prompt_source:
+        source=next((n for n in project.get('nodes',[]) if n['id']==spec.prompt_source and n.get('data',{}).get('kind')=='text'),None)
+        if not source: raise ValueError('連接的文字提示詞節點不存在。')
+        spec=spec.model_copy(update={'prompt':source['data'].get('text',''),'prompt_source':None})
+        if not spec.prompt.strip(): raise ValueError('文字提示詞不可為空。')
+    if (spec.context_run_id or spec.context_video_asset_id) and not spec.motion_context:
+        raise ValueError('請使用導演台啟用 motion context。')
+    if spec.context_run_id:
+        previous=require('runs',spec.context_run_id)
+        videos=sorted([a for a in previous.get('outputs',[]) if a.get('kind')=='video'],key=lambda a:a.get('generation_pass')=='second')
+        if previous['project_id']!=project_id or previous['status']!='success' or not videos:
+            raise ValueError('前段必須為同專案已完成且含影片輸出的生成。')
+        context_id=spec.context_video_asset_id or videos[0]['id']
+        if context_id not in {a['id'] for a in videos}: raise ValueError('指定的影片不是前段輸出。')
+        spec=spec.model_copy(update={'context_video_asset_id':context_id})
+    if spec.seed_mode=='fixed' and spec.noise_seed is None: raise ValueError('Fixed 模式請填入 Noise seed。')
+    return spec
 
 
 @app.post('/api/runs')
@@ -506,66 +525,34 @@ async def start_run(body: RunRequest):
     for run in db.all_records('runs'):
         if run['project_id'] == body.project_id and run['node_id'] == body.node_id and run['status'] in ACTIVE:
             raise HTTPException(409, '此節點已有進行中的任務。')
-    if isinstance(body.spec, CustomGeneration):
-        body.spec = custom_workflows.resolve_text(body.spec,project)
-    if isinstance(body.spec, ImageGeneration):
-        body.spec = image_workflows.resolve_text(body.spec, project)
-    if isinstance(body.spec, MotionGeneration):
-        body.spec = motion_workflows.resolve_text(body.spec, project)
-    if isinstance(body.spec, AudioGeneration):
-        body.spec = resolve_text(body.spec, project)
-    if isinstance(body.spec, Generation):
-        if body.spec.prompt_source:
-            source=next((n for n in project.get('nodes',[]) if n['id']==body.spec.prompt_source and n.get('data',{}).get('kind')=='text'),None)
-            if not source: raise ValueError('連接的文字提示詞節點不存在。')
-            body.spec=body.spec.model_copy(update={'prompt':source['data'].get('text',''),'prompt_source':None})
-            if not body.spec.prompt.strip(): raise ValueError('文字提示詞不可為空。')
-        if (body.spec.context_run_id or body.spec.context_video_asset_id) and not body.spec.motion_context:
-            raise ValueError('請使用導演台啟用 motion context。')
-        if body.spec.context_run_id:
-            previous=require('runs',body.spec.context_run_id)
-            videos=sorted([a for a in previous.get('outputs',[]) if a.get('kind')=='video'],key=lambda a:a.get('generation_pass')=='second')
-            if previous['project_id']!=body.project_id or previous['status']!='success' or not videos:
-                raise ValueError('前段必須為同專案已完成且含影片輸出的生成。')
-            context_id=body.spec.context_video_asset_id or videos[0]['id']
-            if context_id not in {a['id'] for a in videos}: raise ValueError('指定的影片不是前段輸出。')
-            body.spec=body.spec.model_copy(update={'context_video_asset_id':context_id})
-    assets = assets_for(body.spec)
+    families.check_source(body.spec)
+    spec = families.resolve_text(body.spec, project)
+    if families.family(spec) == 'video':
+        spec = resolve_video(spec, project, body.project_id)
+    assets = assets_for(spec)
     if any(not library.belongs(a, body.project_id) or a.get('deleted') for a in assets.values()):
         raise ValueError('引用素材不屬於此專案或已刪除，請先匯入專案素材。')
-    if isinstance(body.spec,Generation) and body.spec.seed_mode=='fixed' and body.spec.noise_seed is None: raise ValueError('Fixed 模式請填入 Noise seed。')
-    seed = int(body.spec.noise_seed) if isinstance(body.spec,Generation) and body.spec.seed_mode!='randomize' and body.spec.noise_seed is not None else secrets.randbits(63)
-    if isinstance(body.spec,Generation): body.spec=body.spec.model_copy(update={'noise_seed':str(seed)})
-    compiled = compile_spec(body.spec, assets, seed=seed)
-    settings = provider_profiles.resolve(db.settings(),body.spec.model_dump())
-    is_motion = isinstance(body.spec,Generation) and body.spec.motion_context
-    settings['native_comfy'] = False
-    if isinstance(body.spec,Generation):
-        if body.spec.instance_type is not None: settings['instance_type']=body.spec.instance_type
-        # All video modes now use the same uploaded unified workflow.
-        settings['workflow_id']=settings.get('workflow_id','')
-    if isinstance(body.spec, ImageGeneration):
-        settings['workflow_id'] = settings.get('image_workflow_ids', {}).get(body.spec.workflow, '')
-    if isinstance(body.spec, AudioGeneration):
-        settings['workflow_id'] = settings.get('audio_workflow_ids', {}).get(body.spec.workflow, '')
-    if isinstance(body.spec, MotionGeneration):
-        settings['workflow_id'] = settings.get('motion_workflow_ids', {}).get(body.spec.workflow, '')
-    if isinstance(body.spec,CustomGeneration):
-        package=custom_workflows.get_version(body.spec.package_id,body.spec.version)
-        settings['workflow_id']=package.get('runninghub_ids',{}).get(body.spec.provider_profile_id or 'default:runninghub','')
-    if body.spec.provider == 'colab' and (not settings.get('colab_url') or not settings.get('colab_token')):
-        raise ValueError('請先設定 Colab API 網址與 token。')
-    if body.spec.provider == 'runninghub' and not settings['runninghub_key']:
-        raise ValueError('請先在連線設定填入 RunningHub API Key。')
-    if body.spec.provider == 'runninghub' and not settings['native_comfy'] and not settings['workflow_id'].strip():
-        raise ValueError('請先在連線設定填入 RunningHub 工作流 ID（必填）。')
+    fixed = families.fixed_seed(spec)
+    seed = fixed if fixed is not None else secrets.randbits(63)
+    if families.family(spec) == 'video':
+        spec = spec.model_copy(update={'noise_seed': str(seed)})
+    compiled = compile_spec(spec, assets, seed=seed)
+    settings = provider_profiles.resolve(db.settings(), spec.model_dump())
+    if spec.provider == 'runninghub':
+        if families.family(spec) == 'video' and spec.instance_type is not None:
+            settings['instance_type'] = spec.instance_type
+        settings['workflow_id'] = families.runninghub_workflow_id(spec, settings)
+        if not settings['runninghub_key']:
+            raise ValueError('請先在連線設定填入 RunningHub API Key。')
+        if not str(settings['workflow_id']).strip():
+            raise ValueError('請先在連線設定填入此功能的 RunningHub 工作流 ID。')
+    connection = {k: settings[k] for k in sources.FIELDS[spec.provider] if k not in sources.SECRETS}
     run = db.put('runs', body.request_id, {'project_id': body.project_id, 'node_id': body.node_id,
-        'spec': body.spec.model_dump(), 'seed': str(seed), 'compiled': compiled, 'status': 'uploading',
+        'spec': spec.model_dump(), 'seed': str(seed), 'compiled': compiled, 'status': 'uploading',
         'stage': '準備生成', 'progress': None, 'outputs': [], 'created_at': time.time(),
-        'connection': {**{k: settings[k] for k in ('comfy_url', 'colab_url', 'runninghub_url', 'workflow_id', 'instance_type','native_comfy')}, 'output_nodes': compiled.get('output_nodes', []), 'custom_workflow':isinstance(body.spec,CustomGeneration)}})
+        'connection': {**connection, 'output_nodes': compiled.get('output_nodes', []), 'custom_workflow': families.family(spec) == 'custom'}})
     launch(run['id'])
     return public_run(run)
-
 
 
 async def finish_cancel(id, engine):
@@ -627,7 +614,11 @@ async def resume(id: str):
 
 from . import automation
 app.include_router(custom_workflows.router)
-automation.install(app, globals())
+automation.install(app, {
+    'projects': projects, 'new_project': new_project, 'get_project': get_project, 'save_project': save_project, 'Project': Project,
+    'assets': assets, 'upload': upload, 'import_asset': import_asset, 'cancel_run': cancel_run, 'preview': preview, 'runs': runs,
+    'config': config, 'capabilities': capabilities, 'RunRequest': RunRequest, 'start_run': start_run, 'public_run': public_run, 'require': require,
+})
 
 app.mount('/media', StaticFiles(directory=db.MEDIA), name='media')
 if (ROOT / 'dist').exists():

@@ -1,7 +1,6 @@
 {
   "version": 4,
   "template": "video_unified.json",
-  "motion_template": "video_unified.json",
   "nodes": {
     "condition": "166",
     "model": "303",

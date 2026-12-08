@@ -1,11 +1,10 @@
 """Local parameter presets, shared by the UI and authenticated automation facade."""
 import json
-import math
 import uuid
 from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from . import storage as db, audio_workflows, image_workflows, motion_workflows
+from . import storage as db, audio_workflows, image_workflows, motion_workflows, fields
 from .workflow import Generation
 
 router = APIRouter(prefix='/api/node-templates', tags=['Node templates'])
@@ -17,33 +16,33 @@ class Template(BaseModel):
     spec: dict
     is_default: bool = False
 
+def registry_for(category):
+    return image_workflows.REGISTRY if category == 'image' else motion_workflows.REGISTRY if category == 'motion' else audio_workflows.REGISTRY
+
+
 def clean(category, spec):
+    """Keep only parameters (never prompts, media or chained context) and validate them."""
     if category == 'video':
         allowed = set(Generation.model_fields) - {'prompt','prompt_source','references','motion_context','context_run_id','context_video_asset_id','drive_audio_asset_id'}
         result = {k:v for k,v in spec.items() if k in allowed}
         validated = Generation.model_validate({**result, 'prompt':'validation'})
         if 'noise_seed' in result: result['noise_seed']=validated.noise_seed
         return result
-    registry = image_workflows.REGISTRY if category == 'image' else motion_workflows.REGISTRY if category == 'motion' else audio_workflows.REGISTRY
-    entry = registry.get(spec.get('workflow'))
+    entry = registry_for(category).get(spec.get('workflow'))
     if not entry or (category not in ('image','motion') and entry['category'] != category):
         raise ValueError('模板分類與工作流不符。')
-    allowed = {f['key'] for f in entry['fields'] if f['type'] not in ('text','audio','image','video')}
-    values = {k:v for k,v in spec.get('values',{}).items() if k in allowed}
-    for f in entry['fields']:
-        if f['key'] not in values: continue
-        v=values[f['key']]
-        if f['type']=='select' and v not in f['options']: raise ValueError('模板選項不支援：'+f['key'])
-        if f['type']=='boolean' and not isinstance(v,bool): raise ValueError('需要布林值：'+f['key'])
-        if f['type']=='string' and (not isinstance(v,str) or (not v.strip() and not f.get('optional'))): raise ValueError('需要檔名或參數名稱：'+f['key'])
-        if f['type'] in ('integer','number'):
-            if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or not f.get('min',-math.inf)<=v<=f.get('max',math.inf): raise ValueError('模板數值超出範圍：'+f['key'])
-            if f['type']=='integer' and v!=int(v): raise ValueError('需要整數：'+f['key'])
-            if f['key'] in ('width','height') and v%(32 if category=='motion' else 16): raise ValueError('寬高需為 '+('32' if category=='motion' else '16')+' 的倍數。')
+    known = {f['key']: f for f in fields.all_fields(entry)}
+    values = {}
+    for key, value in spec.get('values', {}).items():
+        f = known.get(key)
+        if not f or f['type'] in ('text', 'audio', 'image', 'video'):
+            continue
+        values[key] = fields.validate(f, value)
     result = {'kind':{'image':'image','motion':'motion'}.get(category,'audio'), 'workflow':spec['workflow'], 'provider':spec.get('provider','comfyui'), 'provider_profile_id':spec.get('provider_profile_id'), 'values':values}
     if category == 'image':
         result['loras'] = spec.get('loras',[])
         if result['loras'] and 'lora' not in entry: raise ValueError('此工作流不支援 LoRA。')
+        if spec.get('tela'): result['tela'] = spec['tela']
     cls = image_workflows.ImageGeneration if category=='image' else motion_workflows.MotionGeneration if category=='motion' else audio_workflows.AudioGeneration
     cls.model_validate(result)
     if len(json.dumps(result)) > 100000: raise ValueError('模板過大。')

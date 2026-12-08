@@ -14,6 +14,7 @@ from functools import lru_cache
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from .sources import Provider
 
 from .workflow import ROOT, Reference
 
@@ -24,7 +25,7 @@ MEDIA_KINDS = ('image', 'video')
 class MotionGeneration(BaseModel):
     provider_profile_id: str | None = None
     kind: Literal['motion'] = 'motion'
-    provider: Literal['comfyui', 'runninghub', 'colab'] = 'comfyui'
+    provider: Provider = 'comfyui'
     workflow: str = 'scail2'
     values: dict = Field(default_factory=dict)
     media_assets: dict[str, str] = Field(default_factory=dict)

@@ -1,10 +1,11 @@
 """Opt-in, versioned automation facade; reuses the application's validated services."""
 import hashlib
+import os
 import secrets
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel
-from . import storage as db, prompting, node_templates, directors, custom_workflows
+from . import storage as db, prompting, node_templates, directors, custom_workflows, families
 
 class AutomationRun(BaseModel):
     project_id: str
@@ -25,7 +26,8 @@ def state():
 @management.get('/settings')
 def settings():
     s=state()
-    return {'enabled':bool(s.get('enabled')), 'has_token':bool(s.get('token_hash')), 'base_url':'http://127.0.0.1:8766/api/automation/v1'}
+    port=os.environ.get('H3_CANVAS_PORT','8766')
+    return {'enabled':bool(s.get('enabled')), 'has_token':bool(s.get('token_hash')), 'base_url':f'http://127.0.0.1:{port}/api/automation/v1'}
 
 
 class AccessSettings(BaseModel):
@@ -52,6 +54,7 @@ def authorize(authorization: str | None = Header(default=None)):
 
 
 def install(app, services):
+    """services: explicit name -> callable/class map supplied by backend.main."""
     router=APIRouter(prefix='/api/automation/v1', dependencies=[Depends(authorize)], tags=['Automation v1'])
     # Explicit allowlist. Never expose settings, credentials, arbitrary URLs or deletion.
     aliases=[('/projects','GET','projects'),('/projects','POST','new_project'),('/projects/{id}','GET','get_project'),
@@ -93,7 +96,7 @@ def install(app, services):
     def catalog():
         cfg=services['config']()
         return {'version':1,'workflows':workflow_index(cfg),'config':cfg,'capabilities':services['capabilities'](),
-                'schemas':{c.__name__:c.model_json_schema() for c in (services['Generation'],services['ImageGeneration'],services['AudioGeneration'],services['CustomGeneration'],services['MotionGeneration'],prompting.DraftRequest)},
+                'schemas':{c.__name__:c.model_json_schema() for c in (*families.MODELS.values(),prompting.DraftRequest)},
                 'node_templates':node_templates.templates(), 'prompt_templates':prompting.public_settings().get('templates',[])}
 
     @router.get('/schema')
@@ -130,7 +133,7 @@ def install(app, services):
             spec['values']={**(selected['spec']['values'] if selected else {}),**body.spec.get('values',{})}
         else:spec=node_templates.resolve(category,body.spec,body.template_id,body.template_tag,body.use_default_template)
         body=services['RunRequest'].model_validate({**body.model_dump(),'spec':spec})
-        expected=('custom',) if isinstance(body.spec,services['CustomGeneration']) else ('motiongen',) if isinstance(body.spec,services['MotionGeneration']) else ('imagegen',) if isinstance(body.spec,services['ImageGeneration']) else ('music','tts') if isinstance(body.spec,services['AudioGeneration']) else ('generation',)
+        expected=families.NODE_KINDS[families.family(body.spec)]
         if not node or node.get('data',{}).get('kind') not in expected: raise HTTPException(422,'請先建立對應類型的生成節點。')
         old=db.get('runs',body.request_id)
         if old and (old['project_id']!=body.project_id or old['node_id']!=body.node_id): raise HTTPException(409,'request_id 已被其他任務使用。')

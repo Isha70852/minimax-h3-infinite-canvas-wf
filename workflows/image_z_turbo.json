@@ -110,7 +110,7 @@
   },
   "67": {
     "inputs": {
-      "lora_name": "花 zimage zitmythr3alisticf.kkNi.safetensors",
+      "lora_name": "lora_placeholder.safetensors",
       "strength_model": 1,
       "model": [
         "62",

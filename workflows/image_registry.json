@@ -31,7 +31,8 @@
         "default": 1280,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "height",
@@ -42,7 +43,8 @@
         "default": 720,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "steps",
@@ -126,7 +128,8 @@
         "default": 1024,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "height",
@@ -137,7 +140,8 @@
         "default": 1024,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "steps",
@@ -218,7 +222,8 @@
         "default": 1024,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "height",
@@ -229,7 +234,8 @@
         "default": 1024,
         "min": 64,
         "max": 8192,
-        "step": 16
+        "step": 16,
+        "multiple": 16
       },
       {
         "key": "steps",
@@ -345,7 +351,8 @@
         "step": 16,
         "show_when": {
           "keep_size": false
-        }
+        },
+        "multiple": 16
       },
       {
         "key": "height",
@@ -359,7 +366,8 @@
         "step": 16,
         "show_when": {
           "keep_size": false
-        }
+        },
+        "multiple": 16
       }
     ],
     "model_clip": {

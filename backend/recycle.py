@@ -13,7 +13,7 @@ def purge(kind, ident, confirmed):
         target=records.get((kind,ident))
         if not target or not target.get('deleted'):
             raise HTTPException(409, '只能永久刪除回收區中的項目。')
-        if any(k=='runs' and r.get('status') in {'uploading','submitting','queued','running','downloading','reconnecting'} or k=='prompt_jobs' and r.get('status')=='running' for (k,_),r in records.items()):
+        if any(k=='runs' and r.get('status') in db.ACTIVE or k=='prompt_jobs' and r.get('status')=='running' for (k,_),r in records.items()):
             raise HTTPException(409, '請等待生成與提示詞任務完成後再永久刪除。')
         removals={(kind,ident)}
         updates={}

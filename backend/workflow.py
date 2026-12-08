@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+from .sources import Provider
+from .tela_options import TelaOptions
 
 ROOT = Path(__file__).resolve().parents[1]
 VIDEO_REGISTRY = json.loads((ROOT/'workflows/video_registry.json').read_text(encoding='utf-8'))
@@ -30,6 +32,8 @@ class VideoLoRA(BaseModel):
 
 
 class Generation(BaseModel):
+    kind: Literal['video'] = 'video'
+    tela: TelaOptions | None = Field(default=None, description='Options used only when provider is tela.')
     clip_name: str = Field(default="", max_length=500)
     video_vae_name: str = Field(default="", max_length=500)
     audio_vae_name: str = Field(default="", max_length=500)
@@ -55,7 +59,7 @@ class Generation(BaseModel):
     context_run_id: str | None = None
     context_video_asset_id: str | None = None
     prompt_source: str | None = None
-    provider: Literal['comfyui', 'runninghub', 'colab'] = 'comfyui'
+    provider: Provider = 'comfyui'
     prompt: str = Field(min_length=1, max_length=100000)
     mode: Literal['T2VA', 'I2VA', 'L2VA', 'FL2VA', 'Ref2VA'] = 'T2VA'
     model: str = Field(default=MODELS[0], min_length=1, max_length=500)
@@ -155,7 +159,7 @@ def compile_workflow(spec: Generation, assets: dict, filenames: dict | None = No
     prompt = translate_prompt(spec.prompt, refs)
     config = VIDEO_REGISTRY
     N = config['nodes']
-    graph = json.loads((ROOT / 'workflows' / config['motion_template' if spec.motion_context else 'template']).read_text(encoding='utf-8-sig'))
+    graph = json.loads((ROOT / 'workflows' / config['template']).read_text(encoding='utf-8-sig'))
     for key, (role, field) in config.get('model_fields',{}).items():
         value=getattr(spec,key,'').strip()
         if value:
@@ -263,7 +267,6 @@ def compile_workflow(spec: Generation, assets: dict, filenames: dict | None = No
                 elif isinstance(default,bool):
                     if not isinstance(value,bool): raise ValueError(key+' 需要布林值')
                 elif isinstance(default,(int,float)):
-                    import math
                     if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value): raise ValueError(key+' 需要有限數字')
                     if isinstance(default,int) and int(value)!=value: raise ValueError(key+' 需要整數')
                 elif not isinstance(value,str) or not value.strip(): raise ValueError(key+' 需要非空字串')
@@ -289,4 +292,4 @@ def compile_workflow(spec: Generation, assets: dict, filenames: dict | None = No
     for output in outputs: visit(output)
     return {'workflow': {k: v for k, v in graph.items() if k in active}, 'prompt': prompt,
             'mapping': [{k: r[k] for k in ('id', 'name', 'kind', 'role', 'alias', 'tag')} for r in refs],
-            'seed': str(seed), 'output_passes': {N['output']:'first',N['output2']:'second'}, 'output_nodes': outputs, 'workflow_version': config['version']}
+            'seed': str(seed), 'seed_node': N['noise'], 'output_passes': {N['output']:'first',N['output2']:'second'}, 'output_nodes': outputs, 'workflow_version': config['version']}

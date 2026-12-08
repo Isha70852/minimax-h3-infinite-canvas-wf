@@ -23,14 +23,14 @@ def validate_h3(path):
             raise ValueError('latent 缺少有效的 video/audio 張量。')
     return {key:header[key]['shape'] for key in ('video','audio')}
 
-async def download(output, run_id):
+async def download(output, run_id, headers=None, follow_redirects=True):
     folder=db.DATA/'latents';folder.mkdir(exist_ok=True)
     token=uuid.uuid4().hex
     source=folder/(token+'.download')
     path=folder/(token+'.safetensors')
     try:
         count=0
-        async with httpx.AsyncClient(timeout=300,follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=300,follow_redirects=follow_redirects,headers=headers or {}) as client:
             async with client.stream('GET',output['url']) as response:
                 response.raise_for_status()
                 with source.open('wb') as f:

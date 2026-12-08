@@ -9,20 +9,93 @@
         "label": "Style",
         "type": "text",
         "node": "54",
-        "field": "value",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "value"
       },
       {
         "key": "lyrics",
         "label": "歌詞",
         "type": "text",
         "node": "55",
-        "field": "value",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "value"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "53",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 9007199254740991,
+        "group": "advanced"
+      },
+      {
+        "key": "steps",
+        "label": "Steps",
+        "type": "integer",
+        "node": "50",
+        "input": "steps",
+        "default": 32,
+        "min": 1,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "abc_temperature",
+        "label": "歌詞旋律溫度",
+        "type": "number",
+        "node": "42",
+        "input": "temperature",
+        "default": 0.7,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "music_temperature",
+        "label": "音樂溫度",
+        "type": "number",
+        "node": "46",
+        "input": "temperature",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "max_duration",
+        "label": "最長秒數",
+        "type": "integer",
+        "node": "46",
+        "input": "max_duration",
+        "default": 360,
+        "min": 10,
+        "max": 600,
+        "group": "advanced"
+      },
+      {
+        "key": "format",
+        "label": "輸出格式",
+        "type": "string",
+        "node": "10",
+        "input": "format",
+        "default": "mp3",
+        "suggestions": [
+          "mp3",
+          "wav",
+          "flac",
+          "opus"
+        ],
+        "group": "advanced"
       }
-    ]
+    ],
+    "template": "yue_text.json",
+    "version": 1
   },
   "yue_cover": {
     "name": "yue2 music cover",
@@ -34,27 +107,88 @@
         "label": "參考聲音",
         "type": "audio",
         "node": "45",
-        "field": "audio"
+        "input": "audio"
       },
       {
         "key": "style",
         "label": "Style",
         "type": "text",
         "node": "48",
-        "field": "style",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "style"
       },
       {
         "key": "lyrics",
         "label": "歌詞",
         "type": "text",
         "node": "48",
-        "field": "lyrics",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "lyrics"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "54",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 9007199254740991,
+        "group": "advanced"
+      },
+      {
+        "key": "steps",
+        "label": "Steps",
+        "type": "integer",
+        "node": "51",
+        "input": "steps",
+        "default": 32,
+        "min": 1,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "music_temperature",
+        "label": "音樂溫度",
+        "type": "number",
+        "node": "48",
+        "input": "temperature",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "max_duration",
+        "label": "最長秒數",
+        "type": "integer",
+        "node": "48",
+        "input": "max_duration",
+        "default": 360,
+        "min": 10,
+        "max": 600,
+        "group": "advanced"
+      },
+      {
+        "key": "format",
+        "label": "輸出格式",
+        "type": "string",
+        "node": "10",
+        "input": "format",
+        "default": "mp3",
+        "suggestions": [
+          "mp3",
+          "wav",
+          "flac",
+          "opus"
+        ],
+        "group": "advanced"
       }
-    ]
+    ],
+    "template": "yue_cover.json",
+    "version": 1
   },
   "qwen_design": {
     "name": "qwen3 tts voice design",
@@ -66,25 +200,24 @@
         "label": "生成的話語",
         "type": "text",
         "node": "38",
-        "field": "text",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "text"
       },
       {
         "key": "instruct",
         "label": "語音設計",
         "type": "text",
         "node": "38",
-        "field": "instruct",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "instruct"
       },
       {
         "key": "language",
         "label": "語言",
         "type": "select",
         "node": "38",
-        "field": "language",
         "options": [
           "Chinese",
           "English",
@@ -97,9 +230,81 @@
           "Russian",
           "Italian"
         ],
-        "default": "Japanese"
+        "default": "Japanese",
+        "input": "language"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "38",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 9007199254740991,
+        "group": "advanced"
+      },
+      {
+        "key": "model_choice",
+        "label": "模型大小",
+        "type": "string",
+        "node": "38",
+        "input": "model_choice",
+        "default": "1.7B",
+        "suggestions": [
+          "0.6B",
+          "1.7B"
+        ],
+        "group": "advanced"
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "38",
+        "input": "temperature",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "38",
+        "input": "top_p",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "38",
+        "input": "top_k",
+        "default": 20,
+        "min": 0,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "max_new_tokens",
+        "label": "最長 tokens",
+        "type": "integer",
+        "node": "38",
+        "input": "max_new_tokens",
+        "default": 2048,
+        "min": 64,
+        "max": 8192,
+        "group": "advanced"
       }
-    ]
+    ],
+    "template": "qwen_design.json",
+    "version": 1
   },
   "qwen_clone": {
     "name": "qwen3 tts voice clone",
@@ -111,32 +316,31 @@
         "label": "參考聲音",
         "type": "audio",
         "node": "24",
-        "field": "audio"
+        "input": "audio"
       },
       {
         "key": "ref_text",
         "label": "參考聲音的文字（可空白）",
         "type": "text",
         "node": "40",
-        "field": "ref_text",
         "optional": true,
-        "default": ""
+        "default": "",
+        "input": "ref_text"
       },
       {
         "key": "text",
         "label": "要生成的文字",
         "type": "text",
         "node": "40",
-        "field": "target_text",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "target_text"
       },
       {
         "key": "language",
         "label": "語言",
         "type": "select",
         "node": "40",
-        "field": "language",
         "options": [
           "Chinese",
           "English",
@@ -149,9 +353,91 @@
           "Russian",
           "Italian"
         ],
-        "default": "Japanese"
+        "default": "Japanese",
+        "input": "language"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "40",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 9007199254740991,
+        "group": "advanced"
+      },
+      {
+        "key": "model_choice",
+        "label": "模型大小",
+        "type": "string",
+        "node": "40",
+        "input": "model_choice",
+        "default": "1.7B",
+        "suggestions": [
+          "0.6B",
+          "1.7B"
+        ],
+        "group": "advanced"
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "40",
+        "input": "temperature",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "40",
+        "input": "top_p",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "40",
+        "input": "top_k",
+        "default": 20,
+        "min": 0,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "repetition_penalty",
+        "label": "重複懲罰",
+        "type": "number",
+        "node": "40",
+        "input": "repetition_penalty",
+        "default": 2,
+        "min": 0.5,
+        "max": 20,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "x_vector_only",
+        "label": "只用聲紋（不需參考文字）",
+        "type": "boolean",
+        "node": "40",
+        "input": "x_vector_only",
+        "default": false,
+        "group": "advanced"
       }
-    ]
+    ],
+    "template": "qwen_clone.json",
+    "version": 1
   },
   "index_clone": {
     "name": "indextts2.5 voice clone",
@@ -163,42 +449,41 @@
         "label": "參考聲音",
         "type": "audio",
         "node": "17",
-        "field": "audio"
+        "input": "audio"
       },
       {
         "key": "emotion_audio",
         "label": "情感參考聲音（選填）",
         "type": "audio",
         "node": "16",
-        "field": "audio",
         "optional": true,
-        "fallback": "audio"
+        "fallback": "audio",
+        "input": "audio"
       },
       {
         "key": "emotion",
         "label": "情感權重",
         "type": "number",
         "node": "8",
-        "field": "value",
         "min": 0,
         "max": 1,
-        "default": 0.8
+        "default": 0.8,
+        "input": "value"
       },
       {
         "key": "text",
         "label": "要生成的話",
         "type": "text",
         "node": "11",
-        "field": "text",
         "optional": false,
-        "default": ""
+        "default": "",
+        "input": "text"
       },
       {
         "key": "language",
         "label": "語言",
         "type": "select",
         "node": "11",
-        "field": "language",
         "options": [
           "ZH",
           "EN",
@@ -206,10 +491,103 @@
           "ES",
           "AR"
         ],
-        "default": "JA"
+        "default": "JA",
+        "input": "language"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "11",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 9007199254740991,
+        "group": "advanced"
+      },
+      {
+        "key": "duration_factor",
+        "label": "語速倍率",
+        "type": "number",
+        "node": "11",
+        "input": "duration_factor",
+        "default": 1,
+        "min": 0.25,
+        "max": 4,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "12",
+        "input": "temperature",
+        "default": 0.8,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "12",
+        "input": "top_p",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "12",
+        "input": "top_k",
+        "default": 30,
+        "min": 0,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "num_beams",
+        "label": "Beams",
+        "type": "integer",
+        "node": "12",
+        "input": "num_beams",
+        "default": 3,
+        "min": 1,
+        "max": 10,
+        "group": "advanced"
+      },
+      {
+        "key": "diffusion_steps",
+        "label": "擴散步數",
+        "type": "integer",
+        "node": "12",
+        "input": "diffusion_steps",
+        "default": 25,
+        "min": 1,
+        "max": 200,
+        "group": "advanced"
+      },
+      {
+        "key": "inference_cfg_rate",
+        "label": "CFG",
+        "type": "number",
+        "node": "12",
+        "input": "inference_cfg_rate",
+        "default": 0.7,
+        "min": 0,
+        "max": 10,
+        "group": "advanced",
+        "step": 0.05
       }
     ],
-    "version": 2
+    "version": 2,
+    "template": "index_clone.json"
   },
   "breeze_clone": {
     "name": "Breeze TTS2 voice clone",
@@ -228,57 +606,117 @@
         "label": "模型",
         "type": "select",
         "node": "18",
-        "field": "model",
         "default": "int8 hybrid (recommended)",
         "options": [
           "int8 hybrid (recommended)",
           "bf16 (best quality)",
           "int8 (smallest, slower)"
-        ]
+        ],
+        "input": "model"
       },
       {
         "key": "download_if_missing",
         "label": "缺少模型時自動下載",
-        "type": "select",
+        "type": "boolean",
         "node": "18",
-        "field": "download_if_missing",
-        "cast": "bool",
-        "default": "true",
-        "options": [
-          "true",
-          "false"
-        ],
-        "option_labels": {
-          "true": "開啟（首次執行會下載模型）",
-          "false": "關閉（模型需已放好）"
-        }
+        "default": true,
+        "input": "download_if_missing"
       },
       {
         "key": "text",
         "label": "輸出的文字",
         "type": "text",
         "node": "4",
-        "field": "text",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "text"
       },
       {
         "key": "audio",
         "label": "參考聲音",
         "type": "audio",
         "node": "6",
-        "field": "audio"
+        "input": "audio"
       },
       {
         "key": "reference_text",
         "label": "參考音頻文字",
         "type": "text",
         "node": "4",
-        "field": "reference_text",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "reference_text"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "4",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 2147483647,
+        "group": "advanced"
+      },
+      {
+        "key": "cfg_scale",
+        "label": "CFG",
+        "type": "number",
+        "node": "4",
+        "input": "cfg_scale",
+        "default": 1,
+        "min": 0,
+        "max": 20,
+        "group": "advanced",
+        "step": 0.1
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "4",
+        "input": "temperature",
+        "default": 0.9,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "4",
+        "input": "top_p",
+        "default": 1,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "4",
+        "input": "top_k",
+        "default": 50,
+        "min": 0,
+        "max": 500,
+        "group": "advanced"
+      },
+      {
+        "key": "max_new_tokens",
+        "label": "最長 tokens",
+        "type": "integer",
+        "node": "4",
+        "input": "max_new_tokens",
+        "default": 1500,
+        "min": 64,
+        "max": 8192,
+        "group": "advanced"
       }
-    ]
+    ],
+    "version": 1
   },
   "breeze_direction": {
     "name": "Breeze TTS2 voice direction",
@@ -297,66 +735,126 @@
         "label": "模型",
         "type": "select",
         "node": "18",
-        "field": "model",
         "default": "int8 hybrid (recommended)",
         "options": [
           "int8 hybrid (recommended)",
           "bf16 (best quality)",
           "int8 (smallest, slower)"
-        ]
+        ],
+        "input": "model"
       },
       {
         "key": "download_if_missing",
         "label": "缺少模型時自動下載",
-        "type": "select",
+        "type": "boolean",
         "node": "18",
-        "field": "download_if_missing",
-        "cast": "bool",
-        "default": "true",
-        "options": [
-          "true",
-          "false"
-        ],
-        "option_labels": {
-          "true": "開啟（首次執行會下載模型）",
-          "false": "關閉（模型需已放好）"
-        }
+        "default": true,
+        "input": "download_if_missing"
       },
       {
         "key": "text",
         "label": "輸出的文字",
         "type": "text",
         "node": "16",
-        "field": "text",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "text"
       },
       {
         "key": "audio",
         "label": "參考聲音",
         "type": "audio",
         "node": "6",
-        "field": "audio"
+        "input": "audio"
       },
       {
         "key": "reference_text",
         "label": "參考音頻文字",
         "type": "text",
         "node": "16",
-        "field": "reference_text",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "reference_text"
       },
       {
         "key": "instruction",
         "label": "語調",
         "type": "text",
         "node": "16",
-        "field": "instruction",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "instruction"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "16",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 2147483647,
+        "group": "advanced"
+      },
+      {
+        "key": "cfg_scale",
+        "label": "CFG",
+        "type": "number",
+        "node": "16",
+        "input": "cfg_scale",
+        "default": 4,
+        "min": 0,
+        "max": 20,
+        "group": "advanced",
+        "step": 0.1
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "16",
+        "input": "temperature",
+        "default": 0.9,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "16",
+        "input": "top_p",
+        "default": 1,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "16",
+        "input": "top_k",
+        "default": 50,
+        "min": 0,
+        "max": 500,
+        "group": "advanced"
+      },
+      {
+        "key": "max_new_tokens",
+        "label": "最長 tokens",
+        "type": "integer",
+        "node": "16",
+        "input": "max_new_tokens",
+        "default": 1500,
+        "min": 64,
+        "max": 8192,
+        "group": "advanced"
       }
-    ]
+    ],
+    "version": 1
   },
   "breeze_design": {
     "name": "Breeze TTS2 voice design",
@@ -374,49 +872,109 @@
         "label": "模型",
         "type": "select",
         "node": "18",
-        "field": "model",
         "default": "int8 hybrid (recommended)",
         "options": [
           "int8 hybrid (recommended)",
           "bf16 (best quality)",
           "int8 (smallest, slower)"
-        ]
+        ],
+        "input": "model"
       },
       {
         "key": "download_if_missing",
         "label": "缺少模型時自動下載",
-        "type": "select",
+        "type": "boolean",
         "node": "18",
-        "field": "download_if_missing",
-        "cast": "bool",
-        "default": "true",
-        "options": [
-          "true",
-          "false"
-        ],
-        "option_labels": {
-          "true": "開啟（首次執行會下載模型）",
-          "false": "關閉（模型需已放好）"
-        }
+        "default": true,
+        "input": "download_if_missing"
       },
       {
         "key": "text",
         "label": "輸出的文字",
         "type": "text",
         "node": "8",
-        "field": "text",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "text"
       },
       {
         "key": "instruction",
         "label": "聲音描述",
         "type": "text",
         "node": "8",
-        "field": "instruction",
         "default": "",
-        "optional": false
+        "optional": false,
+        "input": "instruction"
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "node": "8",
+        "input": "seed",
+        "default": -1,
+        "seed_max": 2147483647,
+        "group": "advanced"
+      },
+      {
+        "key": "cfg_scale",
+        "label": "CFG",
+        "type": "number",
+        "node": "8",
+        "input": "cfg_scale",
+        "default": 4,
+        "min": 0,
+        "max": 20,
+        "group": "advanced",
+        "step": 0.1
+      },
+      {
+        "key": "temperature",
+        "label": "溫度",
+        "type": "number",
+        "node": "8",
+        "input": "temperature",
+        "default": 0.9,
+        "min": 0,
+        "max": 2,
+        "group": "advanced",
+        "step": 0.05
+      },
+      {
+        "key": "top_p",
+        "label": "Top P",
+        "type": "number",
+        "node": "8",
+        "input": "top_p",
+        "default": 1,
+        "min": 0,
+        "max": 1,
+        "group": "advanced",
+        "step": 0.01
+      },
+      {
+        "key": "top_k",
+        "label": "Top K",
+        "type": "integer",
+        "node": "8",
+        "input": "top_k",
+        "default": 50,
+        "min": 0,
+        "max": 500,
+        "group": "advanced"
+      },
+      {
+        "key": "max_new_tokens",
+        "label": "最長 tokens",
+        "type": "integer",
+        "node": "8",
+        "input": "max_new_tokens",
+        "default": 1500,
+        "min": 64,
+        "max": 8192,
+        "group": "advanced"
       }
-    ]
+    ],
+    "version": 1
   }
 }

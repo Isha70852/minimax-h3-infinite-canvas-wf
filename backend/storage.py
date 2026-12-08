@@ -41,9 +41,29 @@ def all_records(kind):
         return [json.loads(row[0]) for row in db.execute('SELECT body FROM records WHERE kind=? ORDER BY updated DESC', (kind,))]
 
 
-DEFAULT_SETTINGS = {'colab_url':'', 'colab_token':'', 'comfy_url': 'http://127.0.0.1:8188', 'runninghub_url': 'https://www.runninghub.cn',
-                    'runninghub_key': '', 'workflow_id': '', 'motion_workflow_id': '', 'instance_type': 'default'}
+DEFAULT_SETTINGS = {'colab_url': '', 'colab_token': '', 'comfy_url': 'http://127.0.0.1:8188', 'runninghub_url': 'https://www.runninghub.cn',
+                    'runninghub_key': '', 'workflow_id': '', 'instance_type': 'default', 'tela_url': 'http://127.0.0.1:8765', 'tela_token': ''}
+
+# Run states that still own a remote task or a local worker.
+ACTIVE = frozenset({'uploading', 'submitting', 'queued', 'running', 'downloading', 'reconnecting'})
+
+# One media-kind table for uploads, generated outputs and the archive.
+MEDIA_EXTENSIONS = {
+    'video': ('.mp4', '.webm', '.mov', '.mkv', '.avi'),
+    'image': ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff'),
+    'audio': ('.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aac', '.opus'),
+    'model': ('.glb', '.gltf', '.obj', '.ply', '.stl', '.zip'),
+}
+OUTPUT_EXTENSIONS = ('.mp4', '.webm', '.mov', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.wav', '.mp3', '.flac', '.ogg', *MEDIA_EXTENSIONS['model'])
+LATENT_EXTENSIONS = ('.safetensors', '.latent', '.zip')
+
+
+def media_kind(ext):
+    ext = ext.lower()
+    return next((kind for kind, items in MEDIA_EXTENSIONS.items() if ext in items), None)
 
 
 def settings():
-    return {**DEFAULT_SETTINGS, **(get('settings', 'default') or {})}
+    value = {**DEFAULT_SETTINGS, **(get('settings', 'default') or {})}
+    value.pop('motion_workflow_id', None)  # legacy single ID; routing uses motion_workflow_ids
+    return value

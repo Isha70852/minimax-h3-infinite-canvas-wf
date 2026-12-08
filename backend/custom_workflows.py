@@ -3,6 +3,7 @@ import copy,json,math,re,uuid
 from typing import Literal
 from fastapi import APIRouter,HTTPException
 from pydantic import BaseModel,Field
+from .sources import Provider
 from . import storage as db
 from .workflow import Reference
 router=APIRouter(prefix='/api/custom-workflows',tags=['Custom workflows'])
@@ -171,7 +172,7 @@ def delete_package(id:str):
 
 class CustomGeneration(BaseModel):
     kind:Literal['custom']='custom'
-    provider:Literal['comfyui','runninghub','colab']='comfyui'
+    provider: Provider = 'comfyui'
     provider_profile_id:str|None=None
     package_id:str
     version:int=Field(ge=1)

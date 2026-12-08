@@ -18,13 +18,17 @@ from . import storage as db
 from .archive_comfy import extract, summarize
 
 router=APIRouter(prefix='/api/archive',tags=['Media archive'])
-KINDS={**dict.fromkeys(['.mp4','.webm','.mov','.mkv','.avi'],'video'),**dict.fromkeys(['.png','.jpg','.jpeg','.webp','.gif','.bmp','.tif','.tiff'],'image'),**dict.fromkeys(['.mp3','.wav','.flac','.ogg','.m4a','.aac','.opus'],'audio')}
+KINDS={ext:kind for kind,items in db.MEDIA_EXTENSIONS.items() if kind!='model' for ext in items}
 LOCK=RLock()
 THUMB_LOCK=Lock()
 INDEX={}
 CACHE={}
 THUMBS=db.DATA/'archive-thumbnails'
 FLAGS={'creationflags':0x08000000} if os.name=='nt' else {}
+
+def owners(asset):
+    # Shared imports list every owning project; older assets only have project_id.
+    return [i for i in asset.get('project_ids',[asset.get('project_id')]) if i]
 
 def safe_numbers(value):
     if isinstance(value,int) and abs(value)>9007199254740991:return str(value)
@@ -71,7 +75,7 @@ def folders(path:str=''):
 
 def item(path,source,asset=None):
     st=path.stat();key=hashlib.sha256((source['id']+'\0'+str(path)+'\0'+(asset.get('id','') if asset else '')).encode()).hexdigest()
-    result={'id':key,'name':asset['name'] if asset else path.name,'kind':KINDS[path.suffix.lower()],'source_id':source['id'],'source':source['label'],'path':str(path),'size':st.st_size,'modified':st.st_mtime,'asset_id':asset.get('id') if asset else None,'run_id':asset.get('run_id') if asset else None,'project_id':asset.get('project_id') if asset else None}
+    result={'id':key,'name':asset['name'] if asset else path.name,'kind':KINDS[path.suffix.lower()],'source_id':source['id'],'source':source['label'],'path':str(path),'size':st.st_size,'modified':st.st_mtime,'asset_id':asset.get('id') if asset else None,'run_id':asset.get('run_id') if asset else None,'project_id':asset.get('project_id') if asset else None,'project_ids':owners(asset) if asset else []}
     result['url']='/api/archive/media/'+key
     result['thumbnail_url']='/api/archive/thumbnail/'+key+'?v='+str(st.st_mtime_ns)
     return result
@@ -84,11 +88,12 @@ def items(source_id:str='',project_id:str='',q:str='',kind:str='',offset:int=Que
             projects={p['id']:p for p in db.all_records('projects')}
             runs={r['id']:r for r in db.all_records('runs')}
             for a in db.all_records('assets'):
-                if a.get('deleted') or not a.get('project_id') or projects.get(a.get('project_id'),{}).get('deleted'):continue
+                live=[i for i in owners(a) if i in projects and not projects[i].get('deleted')]
+                if a.get('deleted') or not live:continue
                 p=(db.MEDIA/a['filename']).resolve()
                 if not p.is_relative_to(db.MEDIA.resolve()) or not p.is_file() or p.suffix.lower() not in KINDS:continue
                 try:
-                    project=projects.get(a.get('project_id'),{})
+                    project=projects[live[0]]
                     run=runs.get(a.get('run_id'),{})
                     node=next((n for n in project.get('nodes',[]) if n['id']==run.get('node_id')),None)
                     label=node.get('data',{}).get('label') if node else None
@@ -113,7 +118,7 @@ def items(source_id:str='',project_id:str='',q:str='',kind:str='',offset:int=Que
                     if count>=20000:warnings.append(source['label']+' 已達單來源 20,000 筆上限');break
             INDEX.clear();INDEX.update(found);CACHE.clear()
             CACHE['_warnings']=warnings
-        selected=[v for v in INDEX.values() if (not project_id or v['source_id']!='canvas' or v.get('project_id')==project_id) and (not source_id or v['source_id']==source_id) and (not kind or v['kind']==kind) and (not q or q.casefold() in (v['name']+' '+v['path']).casefold())]
+        selected=[v for v in INDEX.values() if (not project_id or v['source_id']!='canvas' or project_id in v.get('project_ids',[])) and (not source_id or v['source_id']==source_id) and (not kind or v['kind']==kind) and (not q or q.casefold() in (v['name']+' '+v['path']).casefold())]
         selected.sort(key=lambda v:v['modified'],reverse=True)
         return {'items':selected[offset:offset+limit],'total':len(selected),'warnings':CACHE.get('_warnings',[])}
 
