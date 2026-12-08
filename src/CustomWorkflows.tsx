@@ -1,3 +1,4 @@
+import {activeStatuses} from './canvas.mjs';
 import React,{useState,useRef,useEffect} from 'react';
 import {X,Plus,Copy,Trash2,Workflow,Maximize2,Film,Play,ArrowUp,ArrowDown} from 'lucide-react';
 import {Handle,Position,NodeResizer} from '@xyflow/react';
@@ -61,7 +62,7 @@ export function CustomWorkflowManager({config,api,notify,onClose,onRefresh,onCre
 
 export function CustomNode({id,data,selected,ctx,Media,Usage}:any){
  const spec=data.custom_spec,p=ctx.customDefinitions[spec.package_id+':'+spec.version];
- const run=ctx.runs.find((r:any)=>r.node_id===id),busy=run&&['uploading','submitting','queued','running','reconnecting','downloading'].includes(run.status);
+ const run=ctx.runs.find((r:any)=>r.node_id===id),busy=run&&activeStatuses.includes(run.status);
  const output=ctx.assets.find((a:any)=>a.id===data.output_id),[name,setName]=useState(''),[tags,setTags]=useState('');
  const update=(v:any)=>ctx.editCustom(id,{...spec,...v});
  const mediaElement=useRef<HTMLDivElement>(null),savedHeight=useRef<number|null>(null);
