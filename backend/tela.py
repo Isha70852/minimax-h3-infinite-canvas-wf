@@ -18,12 +18,12 @@ KNOWN_MODELS = [
 ]
 IMAGE_MODELS = ['minimax-h3-image-int4.safetensors']
 PIKA_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
-LIGHTX2V_8_KNOTS = '1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0'
+TURBO8_KNOTS = '1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0'
 ACCEL = {
     'none': {'name': '不加速', 'lora': ''},
     'pika': {'name': 'Pika 6 步', 'lora': 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'knots': PIKA_KNOTS},
-    'lightx2v_8': {'name': 'LightX2V 8 步', 'lora': 'minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors',
-                   'sampler': 'euler', 'cfg': 1.0, 'shift': '6/3', 'knots': LIGHTX2V_8_KNOTS},
+    'turbo8': {'name': '8 步加速', 'lora': 'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',
+                   'sampler': 'euler', 'cfg': 1.0, 'shift': '6/3', 'knots': TURBO8_KNOTS},
     'lightx2v': {'name': 'LightX2V 4 步', 'lora': LORAS[1], 'sampler': 'euler', 'cfg': 1.0, 'shift': '6/3', 'steps': 4},
     't8': {'name': 'T8 4 步', 'lora': LORAS[0], 'sampler': 'euler', 'cfg': 1.0, 'steps': 4},
 }
@@ -31,7 +31,7 @@ ACCEL = {
 
 def accel_for(mode, choice):
     if choice == 'auto':
-        return 'pika' if mode == 'Ref2VA' else 'lightx2v_8'
+        return 'pika' if mode == 'Ref2VA' else 'turbo8'
     return choice
 
 
