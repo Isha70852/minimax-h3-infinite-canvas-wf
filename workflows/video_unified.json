@@ -617,6 +617,9 @@
     "inputs": {
       "context_length": "22",
       "audio_context_length": 24,
+      "hold": "pinned",
+      "geiru_drop": false,
+      "sound_release": 12,
       "conditioning": [
         "166",
         0

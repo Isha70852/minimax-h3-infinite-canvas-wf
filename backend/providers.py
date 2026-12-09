@@ -322,6 +322,11 @@ class Tela(Engine):
             raise ProviderRejected('tela 服務無法連線：' + str(exc)[:300]) from exc
         if health.get('status') != 'ok':
             raise ProviderRejected('tela 服務尚未就緒。')
+        options = (compiled.get('request') or {}).get('body', {}).get('options') or []
+        if not self.remote and any(o.startswith('lora=') for o in options):
+            # tela serve 0.5.16+ refuses per-request LoRAs; only the Colab bridge restarts tela with them.
+            raise ProviderRejected('本機 tela 不接受每次請求指定 LoRA：請把加速設為「不加速」並移除自訂 LoRA，'
+                                   '改在啟動 tela serve 時加 --lora；或改用 Colab 的 tela 來源（會自動切換）。')
 
     async def upload(self, asset):
         if not self.remote:
@@ -332,7 +337,8 @@ class Tela(Engine):
 
     async def submit(self, compiled, client_id):
         request = compiled['request']
-        response = await self.client.post(request['endpoint'], json=request['body'], timeout=1800 if request['kind'] == 'image' else 120)
+        # The Colab bridge may restart tela to switch LoRAs before it answers, so allow a long wait there.
+        response = await self.client.post(request['endpoint'], json=request['body'], timeout=1800 if request['kind'] == 'image' or self.remote else 120)
         if response.status_code in (400, 404, 422):
             raise ProviderRejected('tela 拒絕請求：' + response.text[:3000])
         body = checked(response)

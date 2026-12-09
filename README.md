@@ -73,9 +73,9 @@ Every node type (video, image, music, TTS, motion transfer, custom workflows) ca
 
 ### tela (MiniMax H3 engine)
 [tela](https://github.com/sfumato-ai/tela) is a standalone MiniMax H3 inference engine. It runs H3 video (text, first/last frame, reference) and H3 Image with 4-bit INT4 models, without ComfyUI and without the second pass.
-- **On your PC:** install tela, run `tela serve --listen 127.0.0.1:8765`, and add a **tela** source with that address. tela also reads models from your ComfyUI `models` folder.
-- **On Colab:** tick tela in Cell 1, run Cell 4-b, then add a **tela** source with the same `H3_API_URL` and token as the Colab source.
-- In a video node choose the tela source; the parameter panel then shows tela options: model (INT4 by default, INT8 also works), acceleration (Pika 6-step for reference video, the official 8-step LoRA otherwise), steps, CFG, sampler, shift and Spark.
+- **On your PC:** install tela, run `tela serve --listen 127.0.0.1:8765 --allow-local-paths`, and add a **tela** source with that address. tela also reads models from your ComfyUI `models` folder. tela 0.5.16+ only accepts LoRAs at startup (`--lora name:1:branch`), so on a local server set acceleration to none and add no extra LoRAs in the node.
+- **On Colab:** tick tela in Cell 1, run Cell 4-b, then add a **tela** source with the same `H3_API_URL` and token as the Colab source. When a request needs a different LoRA set, the bridge waits until tela is idle and restarts it with those LoRAs (a few minutes).
+- In a video node choose the tela source; the parameter panel then shows tela options: model (INT4 by default; the H3 Image INT8 convrot model also works, the FL2VA INT8 convrot model does not load in tela), acceleration (Pika 6-step for reference video, the official 8-step LoRA otherwise), steps, CFG, sampler, shift and Spark.
 - tela is under the Business Source License 1.1 (free for individuals and organisations under USD 1M); check its license before commercial use.
 
 > The older `MiniMax_H3_MotionContext_Remote_20261102.ipynb` keeps its manual generation panel; its "import two JSON files" step is now optional.

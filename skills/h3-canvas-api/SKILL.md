@@ -78,8 +78,8 @@ The node keeps the same prompt, mode, references, aspect ratio, megapixels and d
 
 `{"model":"","accel":"auto","accel_strength":1,"steps":null,"cfg":null,"sampler":"","shift":"","spark":true,"audio":"auto"}`
 
-- `model` empty = INT4 default for the mode (`minimax-h3-ref2va-int4.safetensors` for Ref2VA, `minimax-h3-fl2va-int4.safetensors` otherwise). Existing INT8 checkpoints (for example `minimax_h3_fl2va_int8_convrot.safetensors`) also load; see `config.tela.video_models`.
-- `accel`: `auto` (Pika 6-step for Ref2VA, official 8-step LoRA otherwise), `none`, `pika`, `turbo8`, `lightx2v` (4-step v1.2), `t8` (4-step). LoRAs run as a branch on INT4 and fold on INT8 automatically. `lightx2v` and `t8` on tela are untested.
+- `model` empty = INT4 default for the mode (`minimax-h3-ref2va-int4.safetensors` for Ref2VA, `minimax-h3-fl2va-int4.safetensors` otherwise). See `config.tela.video_models` / `image_models`. The ComfyUI FL2VA INT8 convrot checkpoint does not load in tela; `minimax_h3_image_pruned_int8_convrot.safetensors` does.
+- `accel`: `auto` (Pika 6-step for Ref2VA, official 8-step LoRA otherwise), `none`, `pika`, `turbo8`, `lightx2v` (4-step v1.2), `t8` (4-step). LoRAs run as a branch on INT4 and fold on INT8 automatically. `lightx2v` and `t8` on tela are untested. tela 0.5.16+ takes LoRAs only at startup: through Colab the bridge restarts tela when the LoRA set changes (minutes); a local tela source rejects nodes that carry LoRAs (use `accel:"none"`).
 - `steps`/`cfg`/`sampler`/`shift` override the preset; `audio`: `auto` (`lock_source` → forced, otherwise generate), `generate`, `forced`, `none`.
 - `extra_loras` still apply. `two_pass`, `engine:"hyperflow"` and `motion_context` are rejected.
 

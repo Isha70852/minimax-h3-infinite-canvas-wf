@@ -13,10 +13,9 @@ DEFAULT_MODELS = {
 # Existing ComfyUI checkpoints tela can load directly from the ComfyUI models folder.
 KNOWN_MODELS = [
     'minimax-h3-fl2va-int4.safetensors', 'minimax-h3-ref2va-int4.safetensors',
-    'minimax_h3_fl2va_int8_convrot.safetensors', 'minimax_h3_fl2va_pruned_int8_convrot.safetensors',
     'Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors', 'minimax_h3_hybrid_fl2va_ref2va_b25-49-int8_r.safetensors',
 ]
-IMAGE_MODELS = ['minimax-h3-image-int4.safetensors']
+IMAGE_MODELS = ['minimax-h3-image-int4.safetensors', 'minimax_h3_image_pruned_int8_convrot.safetensors']
 PIKA_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
 TURBO8_KNOTS = '1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0'
 ACCEL = {
@@ -102,7 +101,8 @@ def compile_video(spec, assets, filenames=None, seed=0):
         loras.append(lora_spec(preset['lora'], options.accel_strength, model))
     if spec.lora_enabled:
         loras += [lora_spec(l.name.strip(), l.strength, model) for l in spec.extra_loras if l.enabled and l.name.strip()]
-    request_options += ['lora=' + l for l in loras] or ['lora=none']
+    # No LoRA = no lora option: tela serve 0.5.16+ rejects any per-request lora, even lora=none.
+    request_options += ['lora=' + l for l in loras]
     for key in ('knots', 'shift'):
         value = getattr(options, key, '') or (preset.get(key) if not (key == 'knots' and options.steps) else '')
         if value:
@@ -141,7 +141,7 @@ def compile_image(spec, entry, assets, filenames=None, seed=0):
         raise ValueError('圖片編輯至少需要一張參考圖。')
     aspect = values.get('aspect_ratio') or ASPECTS[2]
     body = {'model': options.model.strip() or DEFAULT_MODELS['image'], 'prompt': prompt, 'seed': seed,
-            'response_format': 'url', 'image_vae': 'auto'}
+            'response_format': 'url'}
     if not str(aspect).startswith('跟隨') and not str(aspect).lower().startswith('match'):
         body['size'] = size_for(aspect, float(values.get('megapixels') or 4))
     if refs:
@@ -153,7 +153,8 @@ def compile_image(spec, entry, assets, filenames=None, seed=0):
     if options.sampler:
         body['sampler'] = options.sampler
     loras = [lora_spec(l.name.strip(), l.strength, body['model']) for l in spec.loras if l.enabled and l.name.strip()]
-    body['options'] = ['lora=' + l for l in loras] or ['lora=none']
+    if loras:
+        body['options'] = ['lora=' + l for l in loras]
     endpoint = '/v1/images/edits' if refs else '/v1/images/generations'
     return {'request': {'kind': 'image', 'endpoint': endpoint, 'body': body}, 'prompt': prompt, 'seed': str(seed),
             'output_nodes': [], 'engine': 'tela', 'workflow_version': 1}

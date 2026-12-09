@@ -73,9 +73,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 
 ### tela（MiniMax H3 引擎）
 [tela](https://github.com/sfumato-ai/tela) 是 MiniMax H3 的獨立推理引擎，用 INT4 模型執行 H3 影片（文生、首尾幀、參考生）與 H3 Image，不經 ComfyUI，也沒有二採。
-- **本機**：安裝 tela 後執行 `tela serve --listen 127.0.0.1:8765`，在畫布新增 **tela** 來源並填入此網址。tela 也會讀取 ComfyUI 的 `models` 資料夾。
-- **Colab**：Cell 1 勾選 tela、執行 Cell 4-b，再新增 **tela** 來源，網址與 token 和 Colab 來源相同。
-- 影片節點選擇 tela 來源後，參數面板會改成 tela 選項：模型（預設 INT4，也可用 INT8）、加速（參考生影片用 Pika 6 步，其餘用官方 8 步 LoRA）、Steps、CFG、Sampler、Shift 與 Spark。
+- **本機**：安裝 tela 後執行 `tela serve --listen 127.0.0.1:8765 --allow-local-paths`，在畫布新增 **tela** 來源並填入此網址。tela 也會讀取 ComfyUI 的 `models` 資料夾。tela 0.5.16 起只在啟動時接受 LoRA（`--lora 檔名:1:branch`），本機使用時節點加速請設「不加速」且不加自訂 LoRA。
+- **Colab**：Cell 1 勾選 tela、執行 Cell 4-b，再新增 **tela** 來源，網址與 token 和 Colab 來源相同。請求需要不同的 LoRA 組合時，橋接會等 tela 閒置後用新的 LoRA 重啟（約數分鐘）。
+- 影片節點選擇 tela 來源後，參數面板會改成 tela 選項：模型（預設 INT4；H3 Image 的 INT8 convrot 可用，FL2VA 的 INT8 convrot 在 tela 無法載入）、加速（參考生影片用 Pika 6 步，其餘用官方 8 步 LoRA）、Steps、CFG、Sampler、Shift 與 Spark。
 - tela 採 Business Source License 1.1（個人與年營收未達 100 萬美元免費），商用前請確認授權。
 
 > 舊版 `MiniMax_H3_MotionContext_Remote_20261102.ipynb` 仍保留手動生成介面；它的「匯入雙 JSON」已改成選用，不上傳也能讓畫布使用。
